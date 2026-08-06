@@ -1,0 +1,102 @@
+package de.mazeflux.core;
+
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+
+import de.mazeflux.core.audio.GdxSoundPlayer;
+import de.mazeflux.core.audio.SoundPlayer;
+import de.mazeflux.core.save.GameSettings;
+import de.mazeflux.core.save.HighscoreRepository;
+import de.mazeflux.core.save.KeyValueStore;
+import de.mazeflux.core.save.PreferencesKeyValueStore;
+import de.mazeflux.core.save.ProgressRepository;
+import de.mazeflux.core.screens.GameScreen;
+import de.mazeflux.core.screens.MenuScreen;
+
+/**
+ * Application entry point shared by all platforms.
+ *
+ * Session 6: the game now uses libGDX screens: a main menu leads to
+ * the game, the level selection, the settings and the about page
+ * (which links to highscores and licenses). Settings, highscores and
+ * the unlocked level are stored locally via {@link KeyValueStore};
+ * gameplay events trigger self-made sound effects. All game logic
+ * must live in this module and stay free of Android specific code.
+ */
+public class MazeFluxGame extends Game {
+
+    /** Human readable application name, used by launchers. */
+    public static final String NAME = "MazeFlux";
+
+    /** Number of levels shipped with the game. */
+    public static final int LEVEL_COUNT = 10;
+
+    /** Name of the local preferences file. */
+    static final String PREFERENCES_NAME = "mazeflux";
+
+    private GameSettings settings;
+    private HighscoreRepository highscores;
+    private ProgressRepository progress;
+    private GdxSoundPlayer soundPlayer;
+
+    @Override
+    public void create() {
+        KeyValueStore store = new PreferencesKeyValueStore(
+                Gdx.app.getPreferences(PREFERENCES_NAME));
+        settings = new GameSettings(store);
+        highscores = new HighscoreRepository(store);
+        progress = new ProgressRepository(store, LEVEL_COUNT);
+        soundPlayer = new GdxSoundPlayer(settings);
+        // The Android back key is handled by the screens instead of
+        // closing the activity.
+        Gdx.input.setCatchKey(Input.Keys.BACK, true);
+        // Without catching the menu key, the Android backend shows
+        // the on-screen keyboard when it is pressed during play.
+        Gdx.input.setCatchKey(Input.Keys.MENU, true);
+        showMenu();
+    }
+
+    /** @return the persisted user settings */
+    public GameSettings settings() {
+        return settings;
+    }
+
+    /** @return the local highscore list */
+    public HighscoreRepository highscores() {
+        return highscores;
+    }
+
+    /** @return the locally stored level progress */
+    public ProgressRepository progress() {
+        return progress;
+    }
+
+    /** @return the sound effect player */
+    public SoundPlayer sounds() {
+        return soundPlayer != null ? soundPlayer : SoundPlayer.NO_OP;
+    }
+
+    /** Shows the main menu. */
+    public void showMenu() {
+        setScreen(new MenuScreen(this));
+    }
+
+    /** Starts a run at the given 1-based level number. */
+    public void startGame(int levelNumber) {
+        setScreen(new GameScreen(this, levelNumber));
+    }
+
+    /** @return the asset path of the given 1-based level number */
+    public static String levelPath(int levelNumber) {
+        return String.format("levels/level%02d.txt", levelNumber);
+    }
+
+    @Override
+    public void dispose() {
+        super.dispose();
+        if (soundPlayer != null) {
+            soundPlayer.dispose();
+        }
+    }
+}
