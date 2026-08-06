@@ -1,0 +1,4 @@
+Erste Veröffentlichung: 10 handgefertigte Level, 4 Gegnertypen,
+Teleports, Wischsteuerung, lokale Highscores, Levelfortschritt und
+Soundeffekte. Komplett offline, keine Berechtigungen, keine Werbung,
+keine Telemetrie.

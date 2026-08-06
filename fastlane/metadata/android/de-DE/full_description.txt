@@ -1,0 +1,22 @@
+MazeFlux ist ein quelloffenes Labyrinth-Verfolgungsspiel. Du steuerst
+eine kleine autonome Einheit durch digitale Netzwerklabyrinthe,
+sammelst Energiefragmente ein und weichst kompromittierten
+Systemprozessen aus, die dich mit unterschiedlichem Verhalten jagen.
+
+Funktionen:
+
+* 10 handgefertigte Level mit dokumentierter Schwierigkeitskurve
+* 4 klar unterscheidbare Gegnertypen (Hunter, Predictor,
+  Interceptor, Wanderer)
+* Energieobjekte machen Gegner für kurze Zeit verwundbar
+* Teleport-Verbindungen in ausgewählten Leveln
+* Wischsteuerung, am Desktop zusätzlich Tastatur
+* lokale Highscore-Liste und dauerhafter Levelfortschritt
+* selbst erstellte Soundeffekte, in den Einstellungen abschaltbar
+* deterministische, umfassend getestete Spiellogik
+
+MazeFlux ist vollständig freie Software (GPL-3.0-or-later):
+
+* funktioniert komplett offline, benötigt keine Android-Berechtigungen
+* keine Werbung, keine Telemetrie, keine In-App-Käufe, keine Konten
+* alle Assets sind selbst erstellt und dokumentiert

@@ -1,0 +1,22 @@
+MazeFlux is an open-source maze chase game. You steer a small
+autonomous unit through digital network mazes, collect energy
+fragments and avoid corrupted system processes that hunt you with
+distinct behaviors.
+
+Features:
+
+* 10 handcrafted levels with a documented difficulty curve
+* 4 clearly distinguishable enemy types (Hunter, Predictor,
+  Interceptor, Wanderer)
+* energy objects that make enemies vulnerable for a short time
+* teleport connections in selected levels
+* swipe controls, plus keyboard support on desktop builds
+* local highscore list and persistent level progress
+* self-made sound effects, fully mutable in the settings
+* deterministic, thoroughly unit-tested game logic
+
+MazeFlux is completely free software (GPL-3.0-or-later):
+
+* works fully offline, requires no Android permissions
+* no ads, no telemetry, no in-app purchases, no accounts
+* all assets are self-made and documented
