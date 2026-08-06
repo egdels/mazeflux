@@ -1,0 +1,284 @@
+# Changelog
+
+Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei
+dokumentiert. Das Format orientiert sich an
+[Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
+
+## [Unreleased]
+
+### Geändert (Netzwerk-Design)
+
+* Neues visuelles Thema „digitales Netzwerk" im `LevelRenderer`:
+  Das Labyrinth wirkt jetzt wie eine Platine – Wände sind dunkle
+  Panels mit leuchtenden Leiterbahn-Kanten zu den Korridoren und
+  kleinen Knotenpunkten (Vias), Korridore tragen dezente
+  Datenbus-Linien, Teleporter sind rotierende Ports mit pulsierendem
+  Kern
+* Sammelobjekte sind pulsierende Datenbits (Rauten mit Glow, jeweils
+  eigene Pulsphase), Energieobjekte rotierende Energiekerne mit
+  breitem Glow und heißem Zentrum
+* Die Spielfigur ist jetzt ein Lichtimpuls (Datenpaket): weicher
+  Glow, weißglühender Kern, führender Funke in Bewegungsrichtung und
+  verblassender Schweif während der Bewegung – statt der bisherigen
+  runden Figur mit Mund und Auge
+* Gegner sind jetzt korrupte Prozessknoten: glatte, langsam
+  rotierende Sechsecke mit weichem Glow, rundem dunklem Kern und
+  einer Sensorleiste, deren Schlitz in Bewegungsrichtung blickt –
+  statt der bisherigen geisterähnlichen Silhouetten; ein dezentes
+  Rotations-Wobbeln und leichtes „Atmen" lassen sie instabil wirken,
+  ohne verpixelt auszusehen; verwundbare Prozesse wackeln stärker
+  und zeigen flackernde runde Störfunken, besiegte Prozesse
+  schrumpfen auf den Sensorfunken, der zum Startpunkt zurückströmt
+
+### Behoben (Netzwerk-Design)
+
+* `SolverLauncher` (Desktop-Debugwerkzeug) kompilierte nicht mehr,
+  da er noch die alte 5-Parameter-Signatur von
+  `LevelRenderer.render` verwendete; der Aufruf nutzt jetzt die
+  aktuelle Signatur mit expliziter Zeichenfläche
+
+### Behoben (Nach Sitzung 8, Querformat)
+
+* Zerschossenes Layout nach Drehen des Geräts bei geöffneter
+  Labyrinth-Ansicht: Der `ShapeRenderer` des `LevelRenderer`
+  initialisierte seine Projektionsmatrix nur einmalig mit der
+  Bildschirmgröße beim Erzeugen; sie wird jetzt in jedem Frame an die
+  aktuelle Auflösung angepasst, sodass die Rotation das Spielbild
+  korrekt neu layoutet
+
+### Geändert (Nach Sitzung 8, Querformat)
+
+* Android unterstützt jetzt Hoch- und Querformat
+  (`android:screenOrientation="fullUser"`); die Rotation erfolgt ohne
+  Neustart der Activity und respektiert die Rotationssperre des
+  Geräts
+* Orientierungsabhängiges HUD-Layout: Im Hochformat reserviert das
+  Spiel eine obere Leiste (Punkte, Leben) und einen unteren Streifen
+  (Pause-Schaltfläche); im Querformat liegen die HUD-Elemente in
+  seitlichen Spalten und die Pause-Schaltfläche wandert in die rechte
+  Spalte
+* Das Labyrinth wird nur noch in die verbleibende Spielfläche
+  eingepasst und überlappt in keiner Ausrichtung mehr mit dem HUD
+  (`HudRenderer.playArea`, `LevelRenderer` zeichnet in eine
+  Teilfläche)
+* Tests für Pause-Schaltflächenposition und Spielfläche in beiden
+  Ausrichtungen inklusive Skalierung mit der Display-Dichte
+
+### Behoben (Nach Sitzung 8)
+
+* Touch-Steuerung auf Android: Wischgesten lösen nicht mehr
+  versehentlich Pause aus. Sobald sich der Finger merklich bewegt
+  hat, wird kein Tap mehr ausgelöst; langsame, aber lange Wischer
+  werden über die zurückgelegte Strecke als Richtungswunsch erkannt;
+  alle Schwellenwerte (Wischgeschwindigkeit, Wischstrecke,
+  Tap-Toleranz) skalieren jetzt mit der Display-Dichte
+* Absturz beim Zurück-Navigieren auf Android (Zurücktaste bzw.
+  Zurück-Geste): Der Predictive-Back-Callback läuft auf dem
+  UI-Thread; Bildschirmwechsel werden jetzt per
+  `Gdx.app.postRunnable` auf den Render-Thread verlagert, da sie
+  GL-Ressourcen anlegen
+
+### Geändert (Nach Sitzung 8)
+
+* Eigene Pause-Schaltfläche unten mittig im Spiel-HUD (Pause- bzw.
+  Weiter-Symbol, skaliert mit der Display-Dichte): Pausieren per
+  Tipp erfolgt jetzt nur noch über diese Schaltfläche statt über
+  einen Tipp irgendwo auf dem Bildschirm; nach Levelabschluss oder
+  Game-over setzt weiterhin ein Tipp an beliebiger Stelle fort
+* Randlose Anzeige auf Android: Das Spiel zeichnet jetzt auch in den
+  Bereich der Display-Aussparung (`windowLayoutInDisplayCutoutMode`
+  `shortEdges`), keine schwarzen Balken mehr auf Geräten mit Notch
+* Schriftgröße in Menüs und HUD skaliert nun mit der Display-Dichte
+  (`UiScale`), dadurch deutlich größere, lesbare Schrift auf
+  hochauflösenden Geräten; Schrifttextur mit linearer Filterung für
+  glattere Vergrößerung
+
+### Hinzugefügt (Sitzung 8)
+
+* Abschlussreview dokumentiert in `docs/RELEASE_REVIEW.md`
+  (Tests, reproduzierbarer Neubau, Manifest-, Abhängigkeits-,
+  Lizenz- und Assetprüfung)
+* Projektversion auf 1.0.0 angehoben (Vorbereitung Version 1.0)
+
+### Geprüft (Sitzung 8)
+
+* Alle 89 Unit-Tests grün (`./gradlew test`)
+* Zwei Clean-Release-Builds erzeugen ein byteidentisches APK
+  (SHA-256 dokumentiert im Review)
+* Release-Manifest ohne Netzwerk- oder Systemberechtigungen
+* Abhängigkeiten vollständig frei lizenziert (Apache-2.0), keine
+  proprietären oder Tracking-Komponenten
+
+### Offen (Sitzung 8)
+
+* Entscheidung: `RELEASE_BLOCKED_WITH_FINDINGS` — Prüfung auf realen
+  Geräten, Fastlane-Grafiken (Screenshots, Icon-PNG, Feature
+  Graphic), Signierung und menschliche Abschlussfreigabe stehen aus
+
+### Hinzugefügt (Sitzung 7)
+
+* Fastlane-Metadaten für Deutsch und Englisch (Titel, Kurz- und
+  Langbeschreibung, Changelog für Versionscode 1)
+* Neue Dokumentation `docs/ARCHITECTURE.md` (Module, Pakete,
+  Architekturentscheidungen) und `docs/FDROID_BUILD.md`
+  (reproduzierbare Buildanleitung inklusive Hinweisen für das
+  F-Droid-Rezept und Manifest-Verifikation)
+* CI-Workflow (`.github/workflows/ci.yml`): Unit-Tests und
+  Android-Debug-Build auf GitHub Actions
+* README auf den aktuellen Projektstand gebracht (Release-Build,
+  F-Droid-Anleitung)
+
+### Geprüft (Sitzung 7)
+
+* Unsigniertes Release-APK lokal gebaut (`android:assembleRelease`,
+  6,7 MB); das Manifest enthält keine Netzwerk- oder sonstigen
+  Systemberechtigungen (nur die automatisch erzeugte app-eigene
+  `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`)
+* Alle Unit-Tests grün (`./gradlew test`)
+
+### Offen (Sitzung 7)
+
+* Screenshots, Icon-PNG und Feature Graphic für die
+  Fastlane-Metadaten (benötigen ein reales Gerät bzw. Grafikexport)
+* Prüfung auf realen Android-Geräten und verschiedenen Displaygrößen
+
+### Hinzugefügt (Sitzung 6)
+
+* Bildschirmfluss mit Hauptmenü (Spielen, Level auswählen,
+  Einstellungen, Über das Spiel), Levelauswahl, Einstellungen,
+  Highscores, Über- und Lizenzseite; Bedienung per Antippen sowie am
+  Desktop per Tastatur; die Android-Zurücktaste führt jeweils eine
+  Ebene zurück
+* Lokale Speicherung ohne Berechtigungen (libGDX Preferences hinter
+  einer testbaren `KeyValueStore`-Abstraktion): Soundeinstellung,
+  Highscore-Liste (die zehn besten abgeschlossenen Läufe) und höchstes
+  freigeschaltetes Level
+* Levelauswahl: abgeschlossene Level schalten das jeweils nächste
+  dauerhaft frei; nur freigeschaltete Level sind startbar
+* Sechs selbst erzeugte Soundeffekte (`assets/sounds/`): Einsammeln,
+  Energieobjekt, Gegner ausgeschaltet, Spieler getroffen, Level
+  abgeschlossen, Menübestätigung; in den Einstellungen vollständig
+  abschaltbar
+* Ereignisschnittstelle der Simulation (`GameEventListener`), über die
+  die Plattformschicht Sounds abspielt sowie Highscores und
+  Levelfortschritt speichert; die Spiellogik bleibt frei von
+  Plattformcode
+* Aus dem Spiel führt Escape bzw. die Zurücktaste ins Hauptmenü; nach
+  einem Game-over und nach Abschluss von Level 10 wird der Punktestand
+  automatisch in die Highscore-Liste übernommen
+* Tests für Einstellungs-, Highscore- und Fortschrittsspeicherung,
+  die Simulationsereignisse und die Menü-Layout- bzw.
+  Touch-Zuordnungslogik
+
+### Hinzugefügt (Sitzung 5)
+
+* Zehn handgefertigte Level (`assets/levels/level01.txt` bis
+  `level10.txt`) mit wachsender Größe (13x11 bis 21x18), steigender
+  Gegneranzahl (2 bis 4) und Teleport-Paaren in den Leveln 1, 3, 5,
+  7, 9 und 10
+* Teleport-Mechanik in der Simulation: Der Spieler erscheint auf dem
+  verbundenen Portal und läuft in seiner Richtung weiter; das
+  Zielportal bleibt inaktiv, bis es verlassen wird (kein sofortiges
+  Zurückspringen)
+* Dokumentierte Schwierigkeitskurve (`DifficultySettings`): pro Level
+  schnellere Gegner, kürzere Verwundbarkeit, kürzere Scatter- und
+  längere Chase-Phasen sowie kürzere Respawn-Wartezeiten; Level 1
+  entspricht den bisherigen Werten, Gegner bleiben stets langsamer
+  als der Spieler
+* Levelfortschritt: Nach Levelabschluss startet das nächste Level,
+  Punkte und Leben werden übernommen; nach Game-over startet das
+  aktuelle Level mit frischem Punktestand
+* Zusatzleben bei jedem Überschreiten von 2000 Punkten (maximal
+  5 Leben)
+* Neue Dokumentation `docs/GAMEPLAY_RULES.md` mit Regeln, Punktwerten
+  und Balancing-Tabelle
+* Automatisierte Durchlaufprüfungen: genau zehn fortlaufend
+  nummerierte Level, alle Sammel- und Energieobjekte inklusive
+  Teleport-Verbindungen erreichbar, Gegneranzahl monoton steigend;
+  Tests für Teleport-Reise, Zusatzleben, Lebensobergrenze,
+  Punktemitnahme und die Schwierigkeitskurve
+
+### Hinzugefügt (Sitzung 4)
+
+* Vier klar unterscheidbare Gegnertypen im `core`-Modul (`EnemyActor`,
+  `EnemyType`): Hunter (verfolgt den Spieler direkt), Predictor (zielt
+  mehrere Kacheln vor den Spieler), Interceptor (spiegelt den Spieler
+  am ersten Gegner) und Wanderer (seed-gesteuerte Zielwahl mit Vorzug
+  entfernter Kreuzungen)
+* Deterministischer Gegner-Zustandsautomat (`EnemyState`: Scatter,
+  Chase, verwundbar, Rückkehr, Respawn) mit globalem
+  Scatter/Chase-Wechsel (7 s / 20 s)
+* Wegfindung über BFS-Distanzfelder; an Kreuzungen wird der nächste
+  Schritt gewählt, sofortige Umkehr nur bei Zustandswechseln
+* Energieobjekte machen Gegner für begrenzte Zeit verwundbar
+  (langsamer, fliehend); verwundbare Gegner können ausgeschaltet
+  werden (200 Punkte) und kehren zum Startpunkt zurück, wo sie nach
+  kurzer Wartezeit wieder einsteigen
+* Kollisionsregeln: Kontakt mit gefährlichen Gegnern kostet ein Leben
+  und setzt Spieler und Gegner an ihre Startpunkte zurück
+* Gegner-Zufall ausschließlich über injizierbaren Seed; gleiche Seeds
+  und Eingaben führen zu identischen Läufen
+* Darstellung der Gegner mit nicht nur farblicher Zustandsanzeige
+  (Kreis = gefährlich, Quadrat = verwundbar, kleiner Punkt =
+  Rückkehr/Respawn)
+* Tests für Gegnerzielberechnung aller Typen, Umkehrverbot,
+  Verwundbarkeit, Rückkehr und Respawn, Moduswechsel, Kollisions- und
+  Punktregeln sowie Determinismus kompletter Läufe
+
+### Hinzugefügt (Sitzung 3)
+
+* Zentrale Spielzustandsmaschine (`GameState`: laufend, pausiert,
+  Level geschafft, Game-over) mit allen Übergängen in der Simulation
+* Sammelobjekte und Energieobjekte werden beim Überlaufen eingesammelt
+  und verschwinden aus der Darstellung
+* Punktesystem (10 Punkte je Sammelobjekt, 50 Punkte je Energieobjekt)
+* Leben (Start mit 3) mit Rücksetzen der Spielfigur an den Startpunkt
+  beim Lebensverlust und Game-over beim letzten Leben
+* Levelabschluss, sobald alle normalen Sammelobjekte gesammelt sind
+* Pause (P, Escape, Leertaste oder Antippen), die die Simulation
+  vollständig anhält; beim Fortsetzen wird keine Wartezeit nachgeholt;
+  die App pausiert zudem automatisch beim Wechsel in den Hintergrund
+* Neustart des Levels nach Levelabschluss oder Game-over über die
+  Pausetaste bzw. Antippen
+* Einfache HUD-Anzeige mit Punkten, Leben und Zustandsmeldung
+  (`HudRenderer`)
+* Zentrale Tests für alle Zustandsübergänge, Einsammeln, Punkte,
+  Leben und die vollständige Pausierung
+
+### Hinzugefügt (Sitzung 2)
+
+* Deterministische Simulation mit festem Zeitschritt (1/60 s) im
+  `core`-Modul (`GameSimulation`); Bewegung ist framerateunabhängig
+* Flüssige Spielerbewegung zwischen Kachelzentren mit Wandkollision,
+  Richtungswechseln an Kreuzungen und sofortiger Richtungsumkehr
+  (`PlayerActor`, `Direction`)
+* Eingabepuffer: früh gewünschte Richtungen werden vorgemerkt und
+  automatisch angewendet, sobald sie möglich sind
+* Wischsteuerung für Touch-Geräte mit Mindestgeschwindigkeit und
+  Achsen-Dominanzprüfung gegen unbeabsichtigte Richtungswechsel
+* Desktop-Tastatursteuerung (Pfeiltasten und WASD)
+* Darstellung der Spielfigur an ihrer kontinuierlichen Position
+* Unit-Tests für Kreuzungen, Eingabepuffer, Wandkollision,
+  Framerate-Unabhängigkeit und Eingabezuordnung
+
+### Hinzugefügt (Sitzung 1)
+
+* Kachelbasiertes Levelmodell im `core`-Modul (`TileMap`, `TileType`,
+  `Level`, `GridPosition`)
+* Dokumentiertes Text-Leveldateiformat (`docs/LEVEL_FORMAT.md`)
+* Strikter Levelparser mit präzisen Fehlermeldungen und vollständiger
+  Validierung (Rechteckigkeit, gültige Zeichen, Spieler- und
+  Gegnerstarts, Teleport-Paare, geschlossene Ränder, Erreichbarkeit)
+* Erstes Testlevel `assets/levels/level01.txt`
+* Test-Validator, der alle Leveldateien in `assets/levels/` prüft
+* Einfache Debug-Darstellung des geladenen Levels auf allen Plattformen
+
+### Hinzugefügt (Sitzung 0)
+
+* libGDX-Projektstruktur mit den Modulen `core`, `android`, `desktop`
+  und gemeinsamem `assets`-Verzeichnis
+* Leere Android- und Desktop-Anwendung (Platzhalter-Bildschirm)
+* JUnit-5-Testinfrastruktur im `core`-Modul
+* CI-Grundgerüst (GitHub Actions: Tests und Android-Debug-Build)
+* Lizenz GPL-3.0-or-later sowie Projekt- und Architekturdokumentation
+* Fastlane-Metadatengerüst für Deutsch und Englisch
