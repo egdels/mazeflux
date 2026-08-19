@@ -10,15 +10,30 @@ public final class ProgressRepository {
 
     private final KeyValueStore store;
     private final int levelCount;
+    private final boolean unlockAllForTesting;
 
     /** @param levelCount total number of levels shipped with the game */
     public ProgressRepository(KeyValueStore store, int levelCount) {
+        this(store, levelCount, false);
+    }
+
+    /**
+     * @param levelCount total number of levels shipped with the game
+     * @param unlockAllForTesting when true, all levels are reported as
+     *        unlocked without touching the persisted progress
+     */
+    public ProgressRepository(KeyValueStore store, int levelCount,
+            boolean unlockAllForTesting) {
         this.store = store;
         this.levelCount = levelCount;
+        this.unlockAllForTesting = unlockAllForTesting;
     }
 
     /** @return the highest unlocked level, between 1 and the level count */
     public int unlockedLevel() {
+        if (unlockAllForTesting) {
+            return levelCount;
+        }
         int stored = store.getInt(KEY_UNLOCKED, 1);
         return Math.max(1, Math.min(levelCount, stored));
     }

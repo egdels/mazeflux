@@ -42,31 +42,37 @@ import de.mazeflux.core.sim.PlayerActor;
  */
 public final class LevelRenderer implements Disposable {
 
-    private static final Color WALL = new Color(0.07f, 0.10f, 0.20f, 1f);
-    private static final Color WALL_EDGE = new Color(0.16f, 0.55f, 0.85f, 1f);
-    private static final Color WALL_NODE = new Color(0.10f, 0.30f, 0.50f, 1f);
+    private static final Color WALL = new Color(0.06f, 0.09f, 0.20f, 1f); // #0F1733 (approx #121A33)
+    private static final Color WALL_EDGE = new Color(0.17f, 0.73f, 0.95f, 1f); // #2CB9F3
+    private static final Color WALL_EDGE_SOFT = new Color(0.09f, 0.54f, 0.78f, 0.22f); // #1889C7 with Alpha
+    private static final Color WALL_EDGE_BRIGHT = new Color(0.49f, 0.89f, 1.00f, 0.78f); // #7DE4FF with Alpha
+    private static final Color WALL_NODE = new Color(0.40f, 0.85f, 1.00f, 1f); // #65D9FF
+    private static final Color WALL_NODE_GLOW = new Color(0.09f, 0.30f, 0.45f, 0.65f); // #164D72 with Alpha
     private static final Color FLOOR = new Color(0.02f, 0.03f, 0.07f, 1f);
     private static final Color FLOOR_TRACE = new Color(0.05f, 0.10f, 0.18f, 1f);
-    private static final Color TELEPORT = new Color(0.55f, 0.25f, 0.85f, 1f);
-    private static final Color TELEPORT_CORE = new Color(0.80f, 0.55f, 1.00f, 1f);
+    private static final Color TELEPORT = new Color(0.72f, 0.30f, 1.00f, 1f); // #B74CFF
+    private static final Color TELEPORT_GLOW = new Color(0.44f, 0.13f, 0.66f, 0.45f); // #7020A8 with Alpha
+    private static final Color TELEPORT_CORE = new Color(0.91f, 0.54f, 1.00f, 1f); // #E88AFF
+    private static final Color TELEPORT_HOT = new Color(1.00f, 0.88f, 1.00f, 1f); // #FFE0FF
     private static final Color COLLECTIBLE = new Color(0.45f, 0.85f, 1.00f, 1f);
     private static final Color COLLECTIBLE_GLOW = new Color(0.15f, 0.35f, 0.55f, 1f);
     private static final Color ENERGY = new Color(1.00f, 0.85f, 0.30f, 1f);
     private static final Color ENERGY_GLOW = new Color(0.45f, 0.35f, 0.10f, 1f);
-    private static final Color PLAYER = new Color(0.25f, 1.00f, 0.70f, 1f);
-    private static final Color PLAYER_GLOW = new Color(0.08f, 0.40f, 0.28f, 1f);
-    private static final Color PLAYER_CORE = new Color(0.85f, 1.00f, 0.95f, 1f);
+    private static final Color PLAYER = new Color(0.14f, 0.89f, 0.54f, 1f); // #23E28A
+    private static final Color PLAYER_GLOW = new Color(0.03f, 0.24f, 0.19f, 0.75f); // #083D31 with Alpha
+    private static final Color PLAYER_BODY_BRIGHT = new Color(0.21f, 0.96f, 0.61f, 1f); // #36F49B
+    private static final Color PLAYER_CORE = new Color(0.78f, 1.00f, 0.89f, 1f); // #C8FFE4
     private static final Color PLAYER_TRAIL = new Color(0.15f, 0.65f, 0.45f, 1f);
-    private static final Color ENEMY_HUNTER = new Color(0.95f, 0.30f, 0.30f, 1f);
-    private static final Color ENEMY_PREDICTOR = new Color(0.98f, 0.55f, 0.80f, 1f);
+    private static final Color ENEMY_HUNTER = new Color(1.00f, 0.29f, 0.39f, 1f); // #FF4B63
+    private static final Color ENEMY_HUNTER_GLOW = new Color(0.60f, 0.11f, 0.21f, 0.55f); // #981D35 with Alpha
+    private static final Color ENEMY_PREDICTOR = new Color(0.16f, 0.88f, 0.90f, 1f); // #28E1E5
+    private static final Color ENEMY_PREDICTOR_GLOW = new Color(0.03f, 0.49f, 0.52f, 0.55f); // #087D85 with Alpha
     private static final Color ENEMY_INTERCEPTOR = new Color(0.30f, 0.85f, 0.90f, 1f);
     private static final Color ENEMY_WANDERER = new Color(0.98f, 0.65f, 0.25f, 1f);
     private static final Color ENEMY_VULNERABLE = new Color(0.25f, 0.35f, 0.90f, 1f);
     private static final Color ENEMY_FLASH = new Color(0.92f, 0.92f, 0.98f, 1f);
-    private static final Color ENEMY_CORE = new Color(0.10f, 0.06f, 0.10f, 1f);
-    private static final Color ENEMY_GLOW = new Color(0.16f, 0.08f, 0.12f, 1f);
-    private static final Color SENSOR = new Color(0.98f, 0.98f, 1.00f, 1f);
-    private static final Color VULNERABLE_CORE = new Color(0.60f, 0.70f, 1.00f, 1f);
+    private static final Color ENEMY_CORE = new Color(0.08f, 0.11f, 0.21f, 1f); // #151B35
+    private static final Color SENSOR = new Color(1.00f, 0.95f, 0.83f, 1f); // #FFF2D4
 
     /** Seconds before the vulnerability ends at which ghosts start flashing. */
     private static final float FLASH_WARNING_SECONDS = 2f;
@@ -145,22 +151,25 @@ public final class LevelRenderer implements Disposable {
                     shapes.setColor(WALL);
                     shapes.rect(px, py, tileSize, tileSize);
                     // Glowing conductor edges on faces adjacent to corridors.
-                    shapes.setColor(WALL_EDGE);
                     if (isOpen(map, x, y - 1)) {
-                        shapes.rect(px, py + tileSize - edge, tileSize, edge);
+                        drawGlowEdge(px, py + tileSize - edge, tileSize, edge, true);
                     }
                     if (isOpen(map, x, y + 1)) {
-                        shapes.rect(px, py, tileSize, edge);
+                        drawGlowEdge(px, py, tileSize, edge, true);
                     }
                     if (isOpen(map, x - 1, y)) {
-                        shapes.rect(px, py, edge, tileSize);
+                        drawGlowEdge(px, py, edge, tileSize, false);
                     }
                     if (isOpen(map, x + 1, y)) {
-                        shapes.rect(px + tileSize - edge, py, edge, tileSize);
+                        drawGlowEdge(px + tileSize - edge, py, edge, tileSize, false);
                     }
                     // Small vias on every other wall tile suggest circuitry.
                     if ((x + y) % 2 == 0) {
-                        float node = tileSize * 0.14f;
+                        float node = tileSize * 0.12f;
+                        float glow = tileSize * 0.18f;
+                        shapes.setColor(WALL_NODE_GLOW);
+                        shapes.rect(px + (tileSize - glow) / 2f,
+                                py + (tileSize - glow) / 2f, glow, glow);
                         shapes.setColor(WALL_NODE);
                         shapes.rect(px + (tileSize - node) / 2f,
                                 py + (tileSize - node) / 2f, node, node);
@@ -187,16 +196,46 @@ public final class LevelRenderer implements Disposable {
                     if (tile == TileType.TELEPORT) {
                         // Rotating port ring with a pulsing core.
                         float spin = animationTime * 60f;
-                        float outer = tileSize * 0.36f;
-                        float inner = tileSize * 0.22f;
-                        drawDiamond(cx, cy, outer, spin, TELEPORT);
-                        drawDiamond(cx, cy, inner, spin, FLOOR);
-                        float core = tileSize * (0.10f
-                                + 0.03f * (float) Math.sin(animationTime * 6f));
-                        drawDiamond(cx, cy, core, -spin, TELEPORT_CORE);
+                        float outerSize = tileSize * 0.44f;
+                        float innerSize = tileSize * 0.35f;
+                        float coreSize = tileSize * 0.20f;
+                        float hotSize = tileSize * 0.08f;
+                        
+                        shapes.setColor(TELEPORT_GLOW);
+                        drawDiamond(cx, cy, outerSize / 2f, spin, TELEPORT_GLOW);
+                        
+                        shapes.setColor(TELEPORT);
+                        drawDiamond(cx, cy, innerSize / 2f, spin, TELEPORT);
+                        
+                        shapes.setColor(TELEPORT_CORE);
+                        drawDiamond(cx, cy, coreSize / 2f, -spin * 0.5f, TELEPORT_CORE);
+                        
+                        shapes.setColor(TELEPORT_HOT);
+                        drawDiamond(cx, cy, hotSize / 2f, spin * 1.5f, TELEPORT_HOT);
                     }
                 }
             }
+        }
+    }
+
+    private void drawGlowEdge(float x, float y, float w, float h, boolean horizontal) {
+        float thick = horizontal ? h : w;
+        // Outer glow
+        shapes.setColor(WALL_EDGE_SOFT);
+        shapes.rect(x, y, w, h);
+        // Middle trace
+        shapes.setColor(WALL_EDGE);
+        if (horizontal) {
+            shapes.rect(x, y + thick * 0.3f, w, thick * 0.4f);
+        } else {
+            shapes.rect(x + thick * 0.3f, y, thick * 0.4f, h);
+        }
+        // Inner bright line
+        shapes.setColor(WALL_EDGE_BRIGHT);
+        if (horizontal) {
+            shapes.rect(x, y + thick * 0.45f, w, thick * 0.1f);
+        } else {
+            shapes.rect(x + thick * 0.45f, y, thick * 0.1f, h);
         }
     }
 
@@ -249,38 +288,52 @@ public final class LevelRenderer implements Disposable {
             playerFacing = direction;
         }
         boolean moving = direction != null;
-        // Gentle breathing pulse, slightly stronger while standing still.
         float pulse = (float) Math.sin(animationTime * (moving ? 10f : 4f));
-        float radius = tileSize * (0.30f + (moving ? 0.010f : 0.018f) * pulse);
-        // The renderer flips the y axis, so grid "down" points down on screen.
-        float facingDegrees = degreesOf(playerFacing);
-        double facing = Math.toRadians(facingDegrees);
-        float dirX = (float) Math.cos(facing);
-        float dirY = (float) Math.sin(facing);
-        // Fading trail of light dots behind the pulse while moving.
+        float baseRadius = tileSize * 0.23f;
+        
+        // Fading trail
         if (moving) {
+            float facingDegrees = degreesOf(playerFacing);
+            double facing = Math.toRadians(facingDegrees);
+            float dirX = (float) Math.cos(facing);
+            float dirY = (float) Math.sin(facing);
             shapes.setColor(PLAYER_TRAIL);
             for (int i = 1; i <= 3; i++) {
                 float distance = tileSize * 0.26f * i;
                 shapes.circle(centerX - dirX * distance,
                         centerY - dirY * distance,
-                        radius * (0.50f - 0.12f * i));
+                        baseRadius * (0.50f - 0.12f * i));
             }
         }
-        // Soft glow, body and white-hot core.
+        
+        // 1. Soft Glow (PLAYER_GLOW)
         shapes.setColor(PLAYER_GLOW);
-        shapes.circle(centerX, centerY, radius * 1.45f);
+        shapes.circle(centerX, centerY, baseRadius * 1.5f + 0.02f * pulse * tileSize);
+        
+        // 2. Main Body (PLAYER)
         shapes.setColor(PLAYER);
-        shapes.circle(centerX, centerY, radius);
+        shapes.circle(centerX, centerY, baseRadius + 0.01f * pulse * tileSize);
+        
+        // 3. Bright Body Layer (PLAYER_BODY_BRIGHT)
+        shapes.setColor(PLAYER_BODY_BRIGHT);
+        shapes.circle(centerX, centerY, baseRadius * 0.7f);
+        
+        // 4. White-hot core (PLAYER_CORE)
         shapes.setColor(PLAYER_CORE);
-        shapes.circle(centerX, centerY, radius * (0.45f + 0.04f * pulse));
-        // Leading spark: a small triangle at the front edge.
-        float tipX = centerX + dirX * radius * 1.55f;
-        float tipY = centerY + dirY * radius * 1.55f;
-        float baseX = centerX + dirX * radius * 0.85f;
-        float baseY = centerY + dirY * radius * 0.85f;
-        float sideX = -dirY * radius * 0.40f;
-        float sideY = dirX * radius * 0.40f;
+        shapes.circle(centerX, centerY, baseRadius * 0.4f);
+        
+        // 5. Leading spark (Pointing right in icon, here in movement direction)
+        float facingDegrees = degreesOf(playerFacing);
+        double facing = Math.toRadians(facingDegrees);
+        float dirX = (float) Math.cos(facing);
+        float dirY = (float) Math.sin(facing);
+        
+        float tipX = centerX + dirX * baseRadius * 1.6f;
+        float tipY = centerY + dirY * baseRadius * 1.6f;
+        float baseX = centerX + dirX * baseRadius * 0.9f;
+        float baseY = centerY + dirY * baseRadius * 0.9f;
+        float sideX = -dirY * baseRadius * 0.4f;
+        float sideY = dirX * baseRadius * 0.4f;
         shapes.setColor(PLAYER_CORE);
         shapes.triangle(tipX, tipY,
                 baseX + sideX, baseY + sideY,
@@ -303,7 +356,6 @@ public final class LevelRenderer implements Disposable {
 
     private void drawEnemy(TileMap map, EnemyActor enemy, int index, float tileSize,
                            float offsetX, float offsetY) {
-        // Each process gets its own animation phase so they do not glitch in lockstep.
         float phase = index * 1.7f;
         float centerX = offsetX + (enemy.x() + 0.5f) * tileSize;
         float centerY = offsetY + (map.height() - 1 - enemy.y() + 0.5f) * tileSize;
@@ -312,16 +364,14 @@ public final class LevelRenderer implements Disposable {
             boolean flashing = enemy.vulnerableSecondsLeft() < FLASH_WARNING_SECONDS
                     && ((int) (animationTime * 8f)) % 2 == 0;
             Color body = flashing ? ENEMY_FLASH : ENEMY_VULNERABLE;
-            // Nervous, faster wobble while vulnerable, plus static sparks.
-            drawProcessBody(centerX, centerY, tileSize, phase, body, 2.2f);
+            drawProcessBody(centerX, centerY, tileSize, phase, body, enemy.type(), 2.2f);
             drawStaticNoise(centerX, centerY, tileSize, phase,
-                    flashing ? ENEMY_VULNERABLE : VULNERABLE_CORE);
+                    flashing ? ENEMY_VULNERABLE : PLAYER_CORE);
         } else if (state.isDangerous()) {
             drawProcessBody(centerX, centerY, tileSize, phase,
-                    bodyColor(enemy.type()), 1f);
+                    bodyColor(enemy.type()), enemy.type(), 1f);
             drawSensor(centerX, centerY, tileSize, enemy.currentDirection());
         } else {
-            // Defeated: only the sensor spark streams back to the start tile.
             drawSensor(centerX, centerY, tileSize, enemy.currentDirection());
         }
     }
@@ -348,22 +398,29 @@ public final class LevelRenderer implements Disposable {
      * {@code jitterScale} lets vulnerable processes wobble harder.
      */
     private void drawProcessBody(float centerX, float centerY, float tileSize,
-                                 float phase, Color color, float jitterScale) {
-        // Slow base spin plus an unstable wobble on top.
-        float wobble = (float) Math.sin(animationTime * 7f + phase)
-                * 8f * jitterScale;
+                                 float phase, Color color, EnemyType type, float jitterScale) {
+        float wobble = (float) Math.sin(animationTime * 7f + phase) * 8f * jitterScale;
         float rotation = animationTime * 30f + phase * 40f + wobble;
-        // Subtle breathing so the node feels alive.
         float breath = (float) Math.sin(animationTime * (4f + jitterScale) + phase);
-        float radius = tileSize * (0.34f + 0.012f * breath * jitterScale);
-        // Soft round glow behind the body.
-        shapes.setColor(ENEMY_GLOW);
-        shapes.circle(centerX, centerY, radius * 1.18f);
-        // Smooth hexagonal shell.
+        float radius = tileSize * (0.32f + 0.012f * breath * jitterScale);
+        
+        // Soft Glow
+        shapes.setColor(glowColor(type));
+        shapes.circle(centerX, centerY, radius * 1.35f);
+        
+        // Hexagon Body
         drawHexagon(centerX, centerY, radius, rotation, color);
-        // Dark circular core: the corrupted payload.
-        shapes.setColor(ENEMY_CORE);
-        shapes.circle(centerX, centerY, tileSize * 0.12f);
+    }
+
+    private static Color glowColor(EnemyType type) {
+        switch (type) {
+            case HUNTER:
+                return ENEMY_HUNTER_GLOW;
+            case PREDICTOR:
+                return ENEMY_PREDICTOR_GLOW;
+            default:
+                return ENEMY_HUNTER_GLOW; // Fallback
+        }
     }
 
     /** A filled regular hexagon built from six smooth triangles. */
@@ -390,18 +447,19 @@ public final class LevelRenderer implements Disposable {
      */
     private void drawSensor(float centerX, float centerY, float tileSize,
                             Direction direction) {
-        float barWidth = tileSize * 0.36f;
-        float barHeight = tileSize * 0.10f;
-        float barY = centerY + tileSize * 0.12f;
+        float barWidth = tileSize * 0.38f;
+        float barHeight = tileSize * 0.08f;
+        // Icon has eyes/sensor slightly above center
+        float barY = centerY + tileSize * 0.05f;
+        
         shapes.setColor(SENSOR);
         shapes.rect(centerX - barWidth / 2f, barY - barHeight / 2f,
                 barWidth, barHeight);
-        // The renderer flips the y axis, so a grid "down" points down on screen.
-        float lookX = direction == null ? 0f : direction.dx() * barWidth * 0.22f;
-        float lookY = direction == null ? 0f : -direction.dy() * barHeight * 0.35f;
-        float slit = tileSize * 0.08f;
+        
+        float lookX = direction == null ? 0f : direction.dx() * barWidth * 0.25f;
+        float slit = tileSize * 0.12f;
         shapes.setColor(ENEMY_CORE);
-        shapes.rect(centerX + lookX - slit / 2f, barY + lookY - barHeight / 2f,
+        shapes.rect(centerX + lookX - slit / 2f, barY - barHeight / 2f,
                 slit, barHeight);
     }
 

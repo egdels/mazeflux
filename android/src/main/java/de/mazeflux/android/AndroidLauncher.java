@@ -13,9 +13,21 @@ import de.mazeflux.core.MazeFluxGame;
  */
 public class AndroidLauncher extends AndroidApplication {
 
+    /**
+     * Intent extra: when set to {@code true}, all levels are unlocked
+     * for testing. Example:
+     * {@code adb shell am start -n de.mazeflux/.AndroidLauncher --ez unlockAllLevels true}
+     */
+    static final String EXTRA_UNLOCK_ALL_LEVELS = "unlockAllLevels";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getIntent().getBooleanExtra(EXTRA_UNLOCK_ALL_LEVELS, false)) {
+            // Must be set before the MazeFluxGame class is loaded, as
+            // the test switch is read in a static initializer.
+            System.setProperty("mazeflux.unlockAllLevels", "true");
+        }
         AndroidApplicationConfiguration configuration = new AndroidApplicationConfiguration();
         configuration.useImmersiveMode = true;
         configuration.useAccelerometer = false;

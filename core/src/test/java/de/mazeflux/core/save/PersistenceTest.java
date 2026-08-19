@@ -79,4 +79,13 @@ class PersistenceTest {
         // A new instance on the same store sees the persisted value.
         assertEquals(10, new ProgressRepository(store, 10).unlockedLevel());
     }
+
+    @Test
+    void unlockAllForTestingReportsAllLevelsWithoutPersisting() {
+        KeyValueStore store = new InMemoryKeyValueStore();
+        ProgressRepository progress = new ProgressRepository(store, 10, true);
+        assertEquals(10, progress.unlockedLevel());
+        // The persisted progress stays untouched.
+        assertEquals(1, new ProgressRepository(store, 10).unlockedLevel());
+    }
 }

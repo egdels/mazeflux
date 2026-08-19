@@ -32,6 +32,15 @@ public class MazeFluxGame extends Game {
     /** Number of levels shipped with the game. */
     public static final int LEVEL_COUNT = 10;
 
+    /**
+     * Test switch: when true, all levels are unlocked without touching
+     * the persisted progress. Can be enabled either by flipping this
+     * constant or by starting the game with the JVM system property
+     * {@code -Dmazeflux.unlockAllLevels=true} (desktop).
+     */
+    public static final boolean UNLOCK_ALL_LEVELS =
+            Boolean.getBoolean("mazeflux.unlockAllLevels");
+
     /** Name of the local preferences file. */
     static final String PREFERENCES_NAME = "mazeflux";
 
@@ -46,7 +55,7 @@ public class MazeFluxGame extends Game {
                 Gdx.app.getPreferences(PREFERENCES_NAME));
         settings = new GameSettings(store);
         highscores = new HighscoreRepository(store);
-        progress = new ProgressRepository(store, LEVEL_COUNT);
+        progress = new ProgressRepository(store, LEVEL_COUNT, UNLOCK_ALL_LEVELS);
         soundPlayer = new GdxSoundPlayer(settings);
         // The Android back key is handled by the screens instead of
         // closing the activity.
