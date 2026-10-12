@@ -2,6 +2,7 @@ package de.mazeflux.core.render;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 
@@ -86,7 +87,11 @@ public final class LevelRenderer implements Disposable {
     private Direction playerFacing = Direction.RIGHT;
 
     /**
-     * Draws the given level scaled and centered into the given screen area.
+     * Draws the given level into the given screen area. Small mazes
+     * are scaled to fit and centered; large mazes keep a minimum tile
+     * size and scroll along one axis with the player (see
+     * {@link MazeViewport}), with edge markers for enemies outside the
+     * visible part.
      * Collectibles and energy items are taken from the simulation so
      * that collected items disappear.
      *
@@ -107,9 +112,13 @@ public final class LevelRenderer implements Disposable {
         // so movement stays smooth when the display refresh rate does
         // not match the simulation rate.
         float alpha = simulation.interpolationAlpha();
-        float tileSize = Math.min(areaWidth / map.width(), areaHeight / map.height());
-        float offsetX = areaX + (areaWidth - tileSize * map.width()) / 2f;
-        float offsetY = areaY + (areaHeight - tileSize * map.height()) / 2f;
+        MazeViewport viewport = MazeViewport.compute(areaX, areaY, areaWidth, areaHeight,
+                map.width(), map.height(), MazeViewport.MIN_TILE_DP * UiScale.factor(),
+                player.renderX(alpha), player.renderY(alpha));
+        float tileSize = viewport.tileSize;
+        float offsetX = viewport.offsetX;
+        float offsetY = viewport.offsetY;
+        boolean scrolls = viewport.scrolls(areaWidth, areaHeight, map.width(), map.height());
 
         // The projection matrix is only initialized with the screen size
         // at construction time; refresh it every frame so the maze stays
@@ -118,6 +127,12 @@ public final class LevelRenderer implements Disposable {
                 Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         shapes.updateMatrices();
 
+        if (scrolls) {
+            // Keep the scrolled maze out of the HUD bars.
+            Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+            Gdx.gl.glScissor(Math.round(areaX), Math.round(areaY),
+                    Math.round(areaWidth), Math.round(areaHeight));
+        }
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         drawTiles(map, tileSize, offsetX, offsetY);
         for (GridPosition pos : simulation.remainingCollectibles()) {
@@ -131,7 +146,58 @@ public final class LevelRenderer implements Disposable {
         for (EnemyActor enemy : simulation.enemies()) {
             drawEnemy(map, enemy, enemyIndex++, alpha, tileSize, offsetX, offsetY);
         }
+        if (scrolls) {
+            for (EnemyActor enemy : simulation.enemies()) {
+                drawEdgeMarker(map, enemy, alpha, tileSize, offsetX, offsetY,
+                        areaX, areaY, areaWidth, areaHeight);
+            }
+        }
         shapes.end();
+        if (scrolls) {
+            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        }
+    }
+
+    /**
+     * Marks an enemy outside the visible part of a scrolled maze with
+     * a small triangle at the play area edge, pointing towards it, so
+     * the player is never surprised by an enemy they could not see.
+     */
+    private void drawEdgeMarker(TileMap map, EnemyActor enemy, float alpha, float tileSize,
+                                float offsetX, float offsetY, float areaX, float areaY,
+                                float areaWidth, float areaHeight) {
+        EnemyState state = enemy.state();
+        if (!state.isDangerous() && state != EnemyState.VULNERABLE) {
+            return;
+        }
+        float centerX = offsetX + (enemy.renderX(alpha) + 0.5f) * tileSize;
+        float centerY = offsetY + (map.height() - 1 - enemy.renderY(alpha) + 0.5f) * tileSize;
+        float size = tileSize * 0.35f;
+        float minX = areaX + size;
+        float maxX = areaX + areaWidth - size;
+        float minY = areaY + size;
+        float maxY = areaY + areaHeight - size;
+        boolean left = centerX < areaX;
+        boolean right = centerX > areaX + areaWidth;
+        boolean below = centerY < areaY;
+        boolean above = centerY > areaY + areaHeight;
+        if (!left && !right && !below && !above) {
+            return;
+        }
+        float x = Math.max(minX, Math.min(maxX, centerX));
+        float y = Math.max(minY, Math.min(maxY, centerY));
+        shapes.setColor(state == EnemyState.VULNERABLE ? ENEMY_VULNERABLE : bodyColor(enemy.type()));
+        if (left) {
+            shapes.triangle(areaX, y, areaX + size, y + size * 0.8f, areaX + size, y - size * 0.8f);
+        } else if (right) {
+            float edge = areaX + areaWidth;
+            shapes.triangle(edge, y, edge - size, y + size * 0.8f, edge - size, y - size * 0.8f);
+        } else if (below) {
+            shapes.triangle(x, areaY, x - size * 0.8f, areaY + size, x + size * 0.8f, areaY + size);
+        } else {
+            float edge = areaY + areaHeight;
+            shapes.triangle(x, edge, x - size * 0.8f, edge - size, x + size * 0.8f, edge - size);
+        }
     }
 
     /**

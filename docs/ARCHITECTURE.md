@@ -66,6 +66,13 @@ interpoliert zwischen beiden Positionen mit
 `GameSimulation.interpolationAlpha()`, damit die Bewegung auch bei
 abweichender Bildwiederholrate (z. B. 90/120 Hz) gleichmäßig wirkt.
 
+`MazeViewport` bestimmt Kachelgröße und Position des Labyrinths:
+Kleine Labyrinthe werden eingepasst und zentriert. Kacheln werden aber
+nie kleiner als 26 dp, solange das Labyrinth entlang der anderen Achse
+noch passt; die überstehende Achse scrollt dann zentriert auf den
+Spieler. Der `LevelRenderer` beschneidet das gescrollte Labyrinth auf
+die Spielfläche und zeigt Gegner außerhalb mit Randpfeilen an.
+
 ### Gegnerverhalten
 
 Gegner sind deterministische Zustandsautomaten (`EnemyState`) mit

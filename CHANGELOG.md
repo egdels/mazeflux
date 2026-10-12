@@ -48,6 +48,12 @@ dokumentiert. Das Format orientiert sich an
 * Menüs richten Abstände nach der tatsächlichen Schrifthöhe aus:
   Menüeinträge beginnen unter dem Fließtext, und lange Texte (z. B.
   Lizenzen im Querformat) werden verkleinert statt sich zu überlappen
+* Große Labyrinthe werden auf langen Hochformat-Displays nicht mehr
+  winzig: Kacheln sind mindestens 26 dp groß; passt das Labyrinth
+  dann nicht in die Breite, scrollt die Ansicht horizontal mit dem
+  Spieler (Level 10 auf dem Testgerät: 73 statt 51 px pro Kachel).
+  Gegner außerhalb des sichtbaren Bereichs werden mit farbigen
+  Randpfeilen angezeigt
 
 ### Behoben
 
