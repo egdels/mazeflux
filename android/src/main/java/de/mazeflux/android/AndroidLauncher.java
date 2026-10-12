@@ -30,6 +30,10 @@ public class AndroidLauncher extends AndroidApplication {
         }
         AndroidApplicationConfiguration configuration = new AndroidApplicationConfiguration();
         configuration.useImmersiveMode = true;
+        // Draw edge to edge on every Android version (Android 15+
+        // enforces it anyway); the HUD keeps clear of the cutout via
+        // the safe insets.
+        configuration.renderUnderCutout = true;
         configuration.useAccelerometer = false;
         configuration.useCompass = false;
         initialize(new MazeFluxGame(), configuration);

@@ -94,14 +94,18 @@ public final class HudRenderer implements Disposable {
             batch.draw(pixel, 0f, 0f, screenWidth, screenHeight);
             batch.setColor(Color.WHITE);
         }
+        // Keep score and lives clear of the display cutout and of the
+        // status bar that appears when it is swiped in.
+        SafeInsets insets = SafeInsets.current();
         font.setColor(Color.WHITE);
         font.getData().setScale(1.5f * uiScale);
-        font.draw(batch, "Punkte: " + simulation.score(), margin, screenHeight - margin);
+        float textTop = screenHeight - margin - insets.top;
+        font.draw(batch, "Punkte: " + simulation.score(), margin + insets.left, textTop);
         layout.setText(font, "Leben: " + simulation.lives());
-        font.draw(batch, layout, screenWidth - layout.width - margin, screenHeight - margin);
+        font.draw(batch, layout, screenWidth - layout.width - margin - insets.right, textTop);
         String buttonLabel = pauseButtonLabel(simulation.state());
         if (buttonLabel != null) {
-            Rectangle bounds = pauseButtonBounds(screenWidth, screenHeight, uiScale);
+            Rectangle bounds = pauseButtonBounds(screenWidth, screenHeight, uiScale, insets);
             layout.setText(font, buttonLabel);
             font.draw(batch, layout,
                     bounds.x + (bounds.width - layout.width) / 2f,
@@ -171,13 +175,19 @@ public final class HudRenderer implements Disposable {
      */
     public static Rectangle pauseButtonBounds(float screenWidth, float screenHeight,
             float uiScale) {
+        return pauseButtonBounds(screenWidth, screenHeight, uiScale, SafeInsets.NONE);
+    }
+
+    /** Pause button hit area that also keeps clear of the given safe insets. */
+    public static Rectangle pauseButtonBounds(float screenWidth, float screenHeight,
+            float uiScale, SafeInsets insets) {
         float size = PAUSE_BUTTON_SIZE * uiScale;
         if (screenWidth > screenHeight) {
-            float columnCenter = screenWidth - SIDE_COLUMN * uiScale / 2f;
-            return new Rectangle(columnCenter - size / 2f, MARGIN * uiScale,
+            float columnCenter = screenWidth - insets.right - SIDE_COLUMN * uiScale / 2f;
+            return new Rectangle(columnCenter - size / 2f, MARGIN * uiScale + insets.bottom,
                     size, size);
         }
-        return new Rectangle((screenWidth - size) / 2f, 0f, size, size);
+        return new Rectangle((screenWidth - size) / 2f, insets.bottom, size, size);
     }
 
     /**
@@ -194,14 +204,24 @@ public final class HudRenderer implements Disposable {
      */
     public static Rectangle playArea(float screenWidth, float screenHeight,
             float uiScale) {
+        return playArea(screenWidth, screenHeight, uiScale, SafeInsets.NONE);
+    }
+
+    /**
+     * Play area that additionally keeps the HUD bars clear of the
+     * given safe insets (display cutout, swiped-in system bars).
+     */
+    public static Rectangle playArea(float screenWidth, float screenHeight,
+            float uiScale, SafeInsets insets) {
         if (screenWidth > screenHeight) {
-            float column = SIDE_COLUMN * uiScale;
-            return new Rectangle(column, 0f,
-                    screenWidth - 2f * column, screenHeight);
+            float left = insets.left + SIDE_COLUMN * uiScale;
+            float right = insets.right + SIDE_COLUMN * uiScale;
+            return new Rectangle(left, insets.bottom, screenWidth - left - right,
+                    screenHeight - insets.top - insets.bottom);
         }
-        float top = TOP_BAR * uiScale;
-        float bottom = (PAUSE_BUTTON_SIZE + MARGIN) * uiScale;
-        return new Rectangle(0f, bottom, screenWidth,
+        float top = TOP_BAR * uiScale + insets.top;
+        float bottom = (PAUSE_BUTTON_SIZE + MARGIN) * uiScale + insets.bottom;
+        return new Rectangle(insets.left, bottom, screenWidth - insets.left - insets.right,
                 screenHeight - top - bottom);
     }
 

@@ -19,6 +19,7 @@ import de.mazeflux.core.level.Level;
 import de.mazeflux.core.level.LevelParser;
 import de.mazeflux.core.render.HudRenderer;
 import de.mazeflux.core.render.LevelRenderer;
+import de.mazeflux.core.render.SafeInsets;
 import de.mazeflux.core.render.UiScale;
 import de.mazeflux.core.sim.DifficultySettings;
 import de.mazeflux.core.sim.Direction;
@@ -105,7 +106,7 @@ public final class GameScreen extends ScreenAdapter {
             default:
                 float height = Gdx.graphics.getHeight();
                 if (HudRenderer.pauseButtonBounds(Gdx.graphics.getWidth(), height,
-                        UiScale.factor()).contains(x, height - y)) {
+                        UiScale.factor(), SafeInsets.current()).contains(x, height - y)) {
                     simulation.togglePause();
                     return true;
                 }
@@ -212,7 +213,8 @@ public final class GameScreen extends ScreenAdapter {
         float height = Gdx.graphics.getHeight();
         // The maze only uses the area not reserved for HUD elements,
         // so it never overlaps them in either orientation.
-        Rectangle playArea = HudRenderer.playArea(width, height, UiScale.factor());
+        Rectangle playArea = HudRenderer.playArea(width, height, UiScale.factor(),
+                SafeInsets.current());
         levelRenderer.render(level, simulation, delta,
                 playArea.x, playArea.y, playArea.width, playArea.height);
         hudRenderer.render(simulation, width, height,

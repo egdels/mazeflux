@@ -100,4 +100,22 @@ class PauseButtonTest {
         assertNull(HudRenderer.pauseButtonLabel(GameState.LEVEL_COMPLETE));
         assertNull(HudRenderer.pauseButtonLabel(GameState.GAME_OVER));
     }
+
+    @Test
+    void portraitLayoutKeepsClearOfSafeInsets() {
+        SafeInsets insets = new SafeInsets(0f, 100f, 0f, 30f);
+        Rectangle area = HudRenderer.playArea(600f, 1200f, 1f, insets);
+        Rectangle plain = HudRenderer.playArea(600f, 1200f, 1f);
+        assertEquals(plain.y + 30f, area.y);
+        assertEquals(plain.y + plain.height - 100f, area.y + area.height);
+        assertEquals(30f, HudRenderer.pauseButtonBounds(600f, 1200f, 1f, insets).y);
+    }
+
+    @Test
+    void landscapeLayoutKeepsClearOfSafeInsets() {
+        SafeInsets insets = new SafeInsets(100f, 0f, 0f, 0f);
+        Rectangle area = HudRenderer.playArea(1200f, 600f, 1f, insets);
+        assertEquals(100f + HudRenderer.SIDE_COLUMN, area.x);
+        assertEquals(1200f - HudRenderer.SIDE_COLUMN, area.x + area.width);
+    }
 }

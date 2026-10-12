@@ -39,6 +39,9 @@ dokumentiert. Das Format orientiert sich an
   Zurück bewirken. Nach Levelende und Game-over werden Tipps 0,6 s
   lang ignoriert, damit ein Tipp aus dem Spiel das Ergebnis nicht
   überspringt
+* HUD und Spielfläche halten Abstand zur Display-Aussparung
+  (Safe Insets); die beim Herunterwischen eingeblendete Statusleiste
+  verdeckt Punkte und Leben nicht mehr
 
 ### Behoben
 
