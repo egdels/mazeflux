@@ -53,4 +53,12 @@ class HudOverlayTest {
         assertEquals(Arrays.asList("Punkte: 500", "Tippen: weiter", "Zurück: Hauptmenü"),
                 HudRenderer.overlayDetails(GameState.LEVEL_COMPLETE, 500, true, false));
     }
+
+    @Test
+    void desktopHintsNameTheKeyboardControls() {
+        assertEquals(Arrays.asList("Leertaste: weiterspielen", "Esc: Hauptmenü"),
+                HudRenderer.overlayDetails(GameState.PAUSED, 0, true, false, false));
+        assertEquals(Arrays.asList("Punkte: 40", "Leertaste: neuer Versuch", "Esc: Hauptmenü"),
+                HudRenderer.overlayDetails(GameState.GAME_OVER, 40, true, false, false));
+    }
 }

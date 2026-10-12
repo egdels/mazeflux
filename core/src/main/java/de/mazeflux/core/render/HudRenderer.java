@@ -3,6 +3,8 @@ package de.mazeflux.core.render;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -117,8 +119,10 @@ public final class HudRenderer implements Disposable {
             font.draw(batch, layout, (screenWidth - layout.width) / 2f, titleY);
             UiFont.setScale(font, 1.3f * uiScale);
             float lineY = titleY - layout.height - 28f * uiScale;
+            boolean touch = Gdx.app == null
+                    || Gdx.app.getType() != Application.ApplicationType.Desktop;
             for (String line : overlayDetails(state, simulation.score(),
-                    acceptsContinue, newBestScore)) {
+                    acceptsContinue, newBestScore, touch)) {
                 font.setColor(NEW_BEST_LINE.equals(line) ? HIGHLIGHT_COLOR : DETAIL_COLOR);
                 layout.setText(font, line);
                 font.draw(batch, layout, (screenWidth - layout.width) / 2f, lineY);
@@ -134,17 +138,28 @@ public final class HudRenderer implements Disposable {
         return state == GameState.PAUSED || state.isTerminal();
     }
 
+    /** @return the overlay lines for a touch device (see the five-argument variant) */
+    static List<String> overlayDetails(GameState state, int score,
+            boolean acceptsContinue, boolean newBestScore) {
+        return overlayDetails(state, score, acceptsContinue, newBestScore, true);
+    }
+
     /**
+     * @param touch true for touch devices (tap / back key), false for
+     *              the keyboard controls of the desktop build
+     *              (Space / Escape)
      * @return the secondary overlay lines for the given state: the
      *         reached score, a new best score and what tap and back do
      */
     static List<String> overlayDetails(GameState state, int score,
-            boolean acceptsContinue, boolean newBestScore) {
+            boolean acceptsContinue, boolean newBestScore, boolean touch) {
+        String continueInput = touch ? "Tippen" : "Leertaste";
+        String menuHint = (touch ? "Zurück" : "Esc") + ": Hauptmenü";
         List<String> lines = new ArrayList<>();
         switch (state) {
             case PAUSED:
-                lines.add("Tippen: weiterspielen");
-                lines.add("Zurück: Hauptmenü");
+                lines.add(continueInput + ": weiterspielen");
+                lines.add(menuHint);
                 break;
             case LEVEL_COMPLETE:
             case GAME_OVER:
@@ -153,10 +168,10 @@ public final class HudRenderer implements Disposable {
                     lines.add(NEW_BEST_LINE);
                 }
                 if (acceptsContinue) {
-                    lines.add(state == GameState.GAME_OVER
-                            ? "Tippen: neuer Versuch" : "Tippen: weiter");
+                    lines.add(continueInput + (state == GameState.GAME_OVER
+                            ? ": neuer Versuch" : ": weiter"));
                 }
-                lines.add("Zurück: Hauptmenü");
+                lines.add(menuHint);
                 break;
             default:
                 break;

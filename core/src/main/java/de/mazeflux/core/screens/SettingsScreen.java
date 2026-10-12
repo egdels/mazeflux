@@ -1,6 +1,6 @@
 package de.mazeflux.core.screens;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -29,8 +29,14 @@ public final class SettingsScreen extends TextMenuScreen {
 
     @Override
     protected List<String> items() {
-        return Arrays.asList(soundLabel(game.settings().soundEnabled()),
-                hapticsLabel(game.settings().hapticsEnabled()), "Zurück");
+        List<String> items = new ArrayList<>();
+        items.add(soundLabel(game.settings().soundEnabled()));
+        // The vibration toggle is only offered where haptics exist.
+        if (game.supportsHaptics()) {
+            items.add(hapticsLabel(game.settings().hapticsEnabled()));
+        }
+        items.add("Zurück");
+        return items;
     }
 
     /** @return the label of the sound toggle for the given state */
@@ -47,7 +53,7 @@ public final class SettingsScreen extends TextMenuScreen {
     protected void onItem(int index) {
         if (index == 0) {
             game.settings().toggleSound();
-        } else if (index == 1) {
+        } else if (index == 1 && game.supportsHaptics()) {
             game.settings().toggleHaptics();
         } else {
             onBack();

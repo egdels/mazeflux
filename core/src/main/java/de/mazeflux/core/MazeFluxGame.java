@@ -81,6 +81,11 @@ public class MazeFluxGame extends Game {
         showMenu();
     }
 
+    /** @return whether the platform provides haptic feedback at all */
+    public boolean supportsHaptics() {
+        return platformHaptics != Haptics.NO_OP;
+    }
+
     /** @return haptic feedback that respects the user's setting */
     public Haptics haptics() {
         return effect -> {

@@ -59,6 +59,9 @@ dokumentiert. Das Format orientiert sich an
   das View-Haptik-API und benötigt daher keine Android-Berechtigung;
   Geräte ohne vordefinierte Klick-Effekte erhalten einen kurzen
   Vibrationsimpuls als Ersatz
+* Desktop-Build: Overlay-Hinweise nennen die Tastatursteuerung
+  (Leertaste, Esc) statt Tippen und Zurück; der Vibrationsschalter
+  erscheint nur auf Plattformen mit Haptik
 
 ### Behoben
 
@@ -68,6 +71,8 @@ dokumentiert. Das Format orientiert sich an
   Callback), die zweite Meldung erreichte bereits das Hauptmenü.
   Doppelte Meldungen innerhalb von 300 ms werden jetzt verworfen
   (`BackKeyFilter`)
+* Das Clipping gescrollter Labyrinthe nutzt `HdpiUtils.glScissor`, damit
+  es auf HiDPI-Desktops (macOS Retina) den richtigen Bereich trifft
 
 ### Geändert (Netzwerk-Design)
 

@@ -3,6 +3,7 @@ package de.mazeflux.core.render;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Disposable;
 
@@ -128,9 +129,10 @@ public final class LevelRenderer implements Disposable {
         shapes.updateMatrices();
 
         if (scrolls) {
-            // Keep the scrolled maze out of the HUD bars.
+            // Keep the scrolled maze out of the HUD bars. HdpiUtils
+            // converts logical to backbuffer pixels (macOS Retina).
             Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
-            Gdx.gl.glScissor(Math.round(areaX), Math.round(areaY),
+            HdpiUtils.glScissor(Math.round(areaX), Math.round(areaY),
                     Math.round(areaWidth), Math.round(areaHeight));
         }
         shapes.begin(ShapeRenderer.ShapeType.Filled);

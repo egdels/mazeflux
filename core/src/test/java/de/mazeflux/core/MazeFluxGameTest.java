@@ -1,7 +1,9 @@
 package de.mazeflux.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -20,5 +22,11 @@ class MazeFluxGameTest {
     @Test
     void applicationNameIsStable() {
         assertEquals("MazeFlux", MazeFluxGame.NAME);
+    }
+
+    @Test
+    void hapticsAreOnlySupportedWithAPlatformImplementation() {
+        assertFalse(new MazeFluxGame().supportsHaptics());
+        assertTrue(new MazeFluxGame(effect -> { }).supportsHaptics());
     }
 }
