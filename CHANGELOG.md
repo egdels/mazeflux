@@ -25,6 +25,11 @@ dokumentiert. Das Format orientiert sich an
   verwerfen; Pause und Fortsetzen lassen die Figuren nicht mehr
   springen
 
+* Abbiegen verzeiht ungenaues Timing: Ein Swipe bis zu 0,3 Kacheln
+  nach einer passenden Kreuzung biegt dort noch ab; ein nicht
+  ausführbarer Richtungswunsch verfällt nach 2,5 Kacheln Laufweg, statt
+  Kreuzungen später unerwartet auszulösen
+
 ### Behoben
 
 * Die Zurück-Taste im Spiel beendete unter Android 13+ häufig die

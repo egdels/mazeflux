@@ -229,4 +229,91 @@ class GameSimulationTest {
         assertEquals(before, simulation.player().renderX(simulation.interpolationAlpha()),
                 POSITION_TOLERANCE);
     }
+
+    /**
+     * Corridor with two branches leading down at x=1 and x=5:
+     *
+     * <pre>
+     * #########
+     * #.......#
+     * #.###.###
+     * #.###.###
+     * #########
+     * </pre>
+     */
+    private static TileMap branchMap() {
+        return mapOf(
+                "#########",
+                "#.......#",
+                "#.###.###",
+                "#.###.###",
+                "#########");
+    }
+
+    @Test
+    void lateTurnWishIsAppliedAtThePassedCenter() {
+        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(3, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        // 2 tiles + 3 steps: the player is 0.2 tiles past the branch at x=5.
+        advanceSteps(simulation, stepsForTiles(2) + 3);
+        assertEquals(5.2f, simulation.player().x(), POSITION_TOLERANCE);
+
+        simulation.requestDirection(Direction.DOWN);
+        advanceSteps(simulation, 1);
+
+        assertEquals(Direction.DOWN, simulation.player().currentDirection());
+        assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
+        // The overshoot continues downward: 0.2 + one step.
+        assertEquals(1f + 0.2f + 1f / STEPS_PER_TILE, simulation.player().y(),
+                POSITION_TOLERANCE);
+    }
+
+    @Test
+    void turnWishTooLatePastTheCenterIsNotApplied() {
+        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(3, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        // 0.4 tiles past the branch: beyond the late turn tolerance.
+        advanceSteps(simulation, stepsForTiles(2) + 6);
+
+        simulation.requestDirection(Direction.DOWN);
+        advanceSteps(simulation, 1);
+
+        assertEquals(Direction.RIGHT, simulation.player().currentDirection());
+        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
+    }
+
+    @Test
+    void missedTurnWishExpiresBeforeALaterIntersection() {
+        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        // Wish DOWN about half a tile after passing the branch at x=1.
+        advanceSteps(simulation, 8);
+        simulation.requestDirection(Direction.DOWN);
+
+        // Without expiry the player would turn at the branch at x=5.
+        advanceSteps(simulation, stepsForTiles(8));
+
+        assertEquals(7f, simulation.player().x(), POSITION_TOLERANCE);
+        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
+        assertNull(simulation.player().bufferedDirection());
+    }
+
+    @Test
+    void wishTwoTilesBeforeTheIntersectionIsStillApplied() {
+        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        advanceSteps(simulation, stepsForTiles(2));
+        assertEquals(3f, simulation.player().x(), POSITION_TOLERANCE);
+
+        simulation.requestDirection(Direction.DOWN);
+        advanceSteps(simulation, stepsForTiles(3));
+
+        assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
+        assertEquals(2f, simulation.player().y(), POSITION_TOLERANCE);
+        assertEquals(Direction.DOWN, simulation.player().currentDirection());
+    }
 }

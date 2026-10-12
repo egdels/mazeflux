@@ -8,6 +8,11 @@ Schwierigkeitskurve der zehn mitgelieferten Level (Stand Sitzung 5).
 * Der Spieler bewegt sich mit konstant 4,0 Kacheln/s durch das
   Labyrinth und sammelt alle normalen Sammelobjekte, um das Level
   abzuschließen.
+* Richtungswünsche werden gepuffert und an der nächsten passenden
+  Kreuzung ausgeführt. Ein Wunsch verfällt, wenn der Spieler seitdem
+  mehr als 2,5 Kacheln gelaufen ist, ohne abbiegen zu können. Kommt
+  ein Abbiegewunsch bis zu 0,3 Kacheln nach einer passenden Kreuzung,
+  wird noch an dieser Kreuzung abgebogen.
 * Kontakt mit einem gefährlichen Gegner kostet ein Leben; beim
   Verlust des letzten Lebens endet das Spiel (Game-over).
 * Zu Beginn jedes Levels und nach jedem Lebensverlust läuft ein
