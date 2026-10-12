@@ -25,6 +25,15 @@ dokumentiert. Das Format orientiert sich an
   verwerfen; Pause und Fortsetzen lassen die Figuren nicht mehr
   springen
 
+### Behoben
+
+* Die Zurück-Taste im Spiel beendete unter Android 13+ häufig die
+  ganze App statt ins Menü zu wechseln: Das libGDX-Backend meldet
+  einen Tastendruck doppelt (Tastenereignis und Predictive-Back-
+  Callback), die zweite Meldung erreichte bereits das Hauptmenü.
+  Doppelte Meldungen innerhalb von 300 ms werden jetzt verworfen
+  (`BackKeyFilter`)
+
 ### Geändert (Netzwerk-Design)
 
 * Neues visuelles Thema „digitales Netzwerk" im `LevelRenderer`:

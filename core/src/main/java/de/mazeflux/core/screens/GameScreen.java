@@ -188,6 +188,10 @@ public final class GameScreen extends ScreenAdapter {
             if (keycode != Input.Keys.ESCAPE && keycode != Input.Keys.BACK) {
                 return false;
             }
+            if (!game.backKeyFilter().accept()) {
+                // Second report of the same back press (see BackKeyFilter).
+                return true;
+            }
             // The Android back gesture is delivered on the UI thread;
             // screen changes create GL resources and must run on the
             // render thread.

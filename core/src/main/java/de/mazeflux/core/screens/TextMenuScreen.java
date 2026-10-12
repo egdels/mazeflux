@@ -201,6 +201,11 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                     return true;
                 case Input.Keys.ESCAPE:
                 case Input.Keys.BACK:
+                    if (!game.backKeyFilter().accept()) {
+                        // Second report of the same back press, e.g.
+                        // the one that just led here from the game.
+                        return true;
+                    }
                     // The Android back gesture is delivered on the UI
                     // thread; screen changes create GL resources and
                     // must run on the render thread.

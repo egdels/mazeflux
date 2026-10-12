@@ -6,6 +6,7 @@ import com.badlogic.gdx.Input;
 
 import de.mazeflux.core.audio.GdxSoundPlayer;
 import de.mazeflux.core.audio.SoundPlayer;
+import de.mazeflux.core.input.BackKeyFilter;
 import de.mazeflux.core.save.GameSettings;
 import de.mazeflux.core.save.HighscoreRepository;
 import de.mazeflux.core.save.KeyValueStore;
@@ -48,6 +49,7 @@ public class MazeFluxGame extends Game {
     private HighscoreRepository highscores;
     private ProgressRepository progress;
     private GdxSoundPlayer soundPlayer;
+    private final BackKeyFilter backKeyFilter = new BackKeyFilter();
 
     @Override
     public void create() {
@@ -64,6 +66,11 @@ public class MazeFluxGame extends Game {
         // the on-screen keyboard when it is pressed during play.
         Gdx.input.setCatchKey(Input.Keys.MENU, true);
         showMenu();
+    }
+
+    /** @return the filter shared by all screens against duplicate back presses */
+    public BackKeyFilter backKeyFilter() {
+        return backKeyFilter;
     }
 
     /** @return the persisted user settings */
