@@ -34,8 +34,10 @@ or set `ANDROID_HOME`.
 # run unit tests
 ./gradlew test
 
-# run the desktop build (development only)
+# run the desktop build (development only); the window imitates a
+# phone in portrait, --landscape opens a large landscape window instead
 ./gradlew desktop:run
+./gradlew desktop:run --args="--landscape"
 
 # watch the auto-solver play through all levels (development only)
 # optional: -PsolverArgs="<startLevel> <speedFactor>"

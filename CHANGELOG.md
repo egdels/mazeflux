@@ -62,6 +62,9 @@ dokumentiert. Das Format orientiert sich an
 * Desktop-Build: Overlay-Hinweise nennen die Tastatursteuerung
   (Leertaste, Esc) statt Tippen und Zurück; der Vibrationsschalter
   erscheint nur auf Plattformen mit Haptik
+* Desktop-Build: `./gradlew desktop:run --args="--landscape"` öffnet
+  ein großes Querformat-Fenster (1280×800), in dem alle Level ohne
+  Scrollen passen; ohne Option bleibt das Handy-Hochformat
 
 ### Behoben
 
