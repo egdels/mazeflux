@@ -48,13 +48,11 @@ public final class HudRenderer implements Disposable {
     static final String NEW_BEST_LINE = "Neuer Bestwert!";
 
     private final SpriteBatch batch = new SpriteBatch();
-    private final BitmapFont font = new BitmapFont();
+    private final BitmapFont font = UiFont.shared();
     private final GlyphLayout layout = new GlyphLayout();
     private final Texture pixel;
 
     public HudRenderer() {
-        font.getRegion().getTexture().setFilter(
-                Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         Pixmap white = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         white.setColor(Color.WHITE);
         white.fill();
@@ -98,7 +96,7 @@ public final class HudRenderer implements Disposable {
         // status bar that appears when it is swiped in.
         SafeInsets insets = SafeInsets.current();
         font.setColor(Color.WHITE);
-        font.getData().setScale(1.5f * uiScale);
+        UiFont.setScale(font, 1.5f * uiScale);
         float textTop = screenHeight - margin - insets.top;
         font.draw(batch, "Punkte: " + simulation.score(), margin + insets.left, textTop);
         layout.setText(font, "Leben: " + simulation.lives());
@@ -113,11 +111,11 @@ public final class HudRenderer implements Disposable {
         }
         String overlay = overlayText(state);
         if (overlay != null) {
-            font.getData().setScale(2.5f * uiScale);
+            UiFont.setScale(font, 2.5f * uiScale);
             layout.setText(font, overlay);
             float titleY = (screenHeight + layout.height) / 2f + 40f * uiScale;
             font.draw(batch, layout, (screenWidth - layout.width) / 2f, titleY);
-            font.getData().setScale(1.3f * uiScale);
+            UiFont.setScale(font, 1.3f * uiScale);
             float lineY = titleY - layout.height - 28f * uiScale;
             for (String line : overlayDetails(state, simulation.score(),
                     acceptsContinue, newBestScore)) {
@@ -259,7 +257,6 @@ public final class HudRenderer implements Disposable {
 
     @Override
     public void dispose() {
-        font.dispose();
         pixel.dispose();
         batch.dispose();
     }

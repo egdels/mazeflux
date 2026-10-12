@@ -17,7 +17,13 @@ zulässig.
 | Soundeffekt Spieler getroffen | `assets/sounds/player_hit.wav` | selbst erzeugt (synthetischer Ton) | MazeFlux-Projekt | GPL-3.0-or-later |
 | Soundeffekt Level abgeschlossen | `assets/sounds/level_complete.wav` | selbst erzeugt (synthetischer Ton) | MazeFlux-Projekt | GPL-3.0-or-later |
 | Soundeffekt Menübestätigung | `assets/sounds/menu_confirm.wav` | selbst erzeugt (synthetischer Ton) | MazeFlux-Projekt | GPL-3.0-or-later |
+| Schrift Lato Regular | `assets/fonts/Lato-Regular.ttf` | Lato 1.0 (unverändert, wie in RDoc mitgeliefert) | Łukasz Dziedzic | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
 
 Alle Soundeffekte wurden mit einem einfachen Sinus-Synthesizer
 (Python-Standardbibliothek) eigens für dieses Projekt erzeugt; es
 wurden keine fremden Aufnahmen oder Samples verwendet.
+
+Die Schrift Lato ist das einzige fremde Asset. Sie steht unter der SIL
+Open Font License 1.1, die das Bündeln mit Software erlaubt; Copyright-
+Hinweis und vollständiger Lizenztext liegen als `assets/fonts/OFL.txt`
+neben der Schriftdatei und werden mit der App ausgeliefert.

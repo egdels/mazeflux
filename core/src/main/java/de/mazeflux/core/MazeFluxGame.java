@@ -7,6 +7,7 @@ import com.badlogic.gdx.Input;
 import de.mazeflux.core.audio.GdxSoundPlayer;
 import de.mazeflux.core.audio.SoundPlayer;
 import de.mazeflux.core.input.BackKeyFilter;
+import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.save.GameSettings;
 import de.mazeflux.core.save.HighscoreRepository;
 import de.mazeflux.core.save.KeyValueStore;
@@ -111,6 +112,7 @@ public class MazeFluxGame extends Game {
     @Override
     public void dispose() {
         super.dispose();
+        UiFont.disposeShared();
         if (soundPlayer != null) {
             soundPlayer.dispose();
         }

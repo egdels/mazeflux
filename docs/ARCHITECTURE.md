@@ -75,6 +75,7 @@ Zustandswechseln erlaubt.
 
 ## Abhängigkeiten
 
-* libGDX (Apache-2.0) als einzige Laufzeitbibliothek
+* libGDX (Apache-2.0) als einzige Laufzeitbibliothek, inklusive der
+  FreeType-Erweiterung `gdx-freetype` für die Schriftdarstellung
 * JUnit 5 nur im Testumfang
 * keine Netzwerk-, Analytics- oder proprietären Abhängigkeiten

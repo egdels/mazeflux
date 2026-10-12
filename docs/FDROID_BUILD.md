@@ -40,8 +40,9 @@ enthält bewusst keine Signaturschlüssel.
   `settings.gradle` deklarierten Maven-Repositories
 * keine vorgebauten Binärartefakte im Quellbaum; die nativen
   libGDX-Bibliotheken unter `android/libs/` werden vom Task
-  `copyAndroidNatives` aus dem Maven-Artefakt
-  `com.badlogicgames.gdx:gdx-platform` extrahiert und können vor dem
+  `copyAndroidNatives` aus den Maven-Artefakten
+  `com.badlogicgames.gdx:gdx-platform` und
+  `com.badlogicgames.gdx:gdx-freetype-platform` extrahiert und können vor dem
   Build gelöscht werden (`rm -rf android/libs`)
 * keine proprietären Abhängigkeiten, keine Google-Play-Services
 * das Manifest deklariert keinerlei Berechtigungen

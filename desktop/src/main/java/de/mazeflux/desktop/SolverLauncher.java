@@ -12,6 +12,7 @@ import de.mazeflux.core.level.Level;
 import de.mazeflux.core.level.LevelParser;
 import de.mazeflux.core.render.HudRenderer;
 import de.mazeflux.core.render.LevelRenderer;
+import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.sim.AutoPilot;
 import de.mazeflux.core.sim.DifficultySettings;
 import de.mazeflux.core.sim.GameSimulation;
@@ -165,6 +166,7 @@ public final class SolverLauncher {
             if (hudRenderer != null) {
                 hudRenderer.dispose();
             }
+            UiFont.disposeShared();
         }
     }
 }

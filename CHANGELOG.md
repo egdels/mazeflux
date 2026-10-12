@@ -42,6 +42,12 @@ dokumentiert. Das Format orientiert sich an
 * HUD und Spielfläche halten Abstand zur Display-Aussparung
   (Safe Insets); die beim Herunterwischen eingeblendete Statusleiste
   verdeckt Punkte und Leben nicht mehr
+* Scharfe Schrift: Statt der hochskalierten 15-px-Standardschrift von
+  libGDX wird Lato (SIL Open Font License) per FreeType in der
+  benötigten Auflösung erzeugt
+* Menüs richten Abstände nach der tatsächlichen Schrifthöhe aus:
+  Menüeinträge beginnen unter dem Fließtext, und lange Texte (z. B.
+  Lizenzen im Querformat) werden verkleinert statt sich zu überlappen
 
 ### Behoben
 

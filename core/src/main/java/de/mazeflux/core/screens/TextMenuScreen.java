@@ -8,7 +8,6 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -16,6 +15,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 
 import de.mazeflux.core.MazeFluxGame;
 import de.mazeflux.core.audio.SoundEffect;
+import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.render.UiScale;
 
 /**
@@ -34,6 +34,16 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     static final float ROW_HEIGHT = 0.085f;
     /** Lowest allowed item center, relative to the screen height. */
     static final float LAST_ITEM_Y = 0.05f;
+    /** Top of the title, relative to the screen height. */
+    static final float TITLE_TOP = 0.88f;
+    /** Preferred top of the first body text line, relative to the screen height. */
+    static final float BODY_TOP = 0.79f;
+    /** Gap between the body text and the first item, relative to the screen height. */
+    static final float BODY_GAP = 0.04f;
+    /** Line spacing of body text and minimum item spacing, as a multiple of the line height. */
+    static final float LINE_SPACING = 1.15f;
+    /** Body and item text never shrink below this fraction of their preferred size. */
+    static final float MIN_TEXT_FACTOR = 0.45f;
 
     private static final Color BACKGROUND = new Color(0.04f, 0.06f, 0.12f, 1f);
     private static final Color TITLE_COLOR = new Color(0.55f, 0.85f, 1f, 1f);
@@ -48,6 +58,8 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     private GlyphLayout layout;
     private float uiScale;
     private int selected;
+    /** Layout of the last rendered frame, also used for touch hit tests. */
+    private MenuLayout menuLayout;
 
     protected TextMenuScreen(MazeFluxGame game) {
         this.game = game;
@@ -73,9 +85,7 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     @Override
     public void show() {
         batch = new SpriteBatch();
-        font = new BitmapFont();
-        font.getRegion().getTexture().setFilter(
-                Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        font = UiFont.shared();
         layout = new GlyphLayout();
         uiScale = UiScale.factor();
         selected = 0;
@@ -89,26 +99,121 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         ScreenUtils.clear(BACKGROUND);
         batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
         batch.begin();
-        font.getData().setScale(2.5f * uiScale);
+        UiFont.setScale(font, 2.5f * uiScale);
         font.setColor(TITLE_COLOR);
-        drawCentered(title(), width, height * 0.88f);
-        font.getData().setScale(1.2f * uiScale);
-        font.setColor(BODY_COLOR);
+        drawCentered(title(), width, height * TITLE_TOP);
         List<String> body = bodyLines();
-        float bodyY = height * 0.78f;
+        List<String> items = items();
+        UiFont.setScale(font, 1f);
+        menuLayout = MenuLayout.compute(height, body.size(), items.size(), uiScale,
+                font.getLineHeight());
+        UiFont.setScale(font, menuLayout.bodyScale);
+        font.setColor(BODY_COLOR);
+        float bodyY = menuLayout.bodyTop;
         for (String line : body) {
             drawCentered(line, width, bodyY);
-            bodyY -= height * 0.04f;
+            bodyY -= menuLayout.bodyLineStep;
         }
-        List<String> items = items();
-        font.getData().setScale((items.size() > 6 ? 1.4f : 1.8f) * uiScale);
+        UiFont.setScale(font, menuLayout.itemScale);
         for (int i = 0; i < items.size(); i++) {
             font.setColor(i == selected ? SELECTED_COLOR : ITEM_COLOR);
             String text = i == selected ? "> " + items.get(i) + " <" : items.get(i);
-            drawCentered(text, width, itemCenterY(height, i, items.size())
+            drawCentered(text, width, menuLayout.itemCenterY(height, i)
                     + layoutHeightOffset(text));
         }
         batch.end();
+    }
+
+    /**
+     * Vertical menu layout for one screen size: body text sits below
+     * the title, the items start below the body text. When the text
+     * does not fit (long bodies, landscape), body and item text shrink
+     * together. All positions are y-up.
+     */
+    static final class MenuLayout {
+
+        /** Top of the first body text line in pixels (y-up). */
+        final float bodyTop;
+        /** Font scale of the body text (multiple of the former 15 px font). */
+        final float bodyScale;
+        /** Distance between two body text baselines in pixels. */
+        final float bodyLineStep;
+        /** Font scale of the menu items. */
+        final float itemScale;
+        /** Center of the first item, relative to the screen height. */
+        final float firstItemY;
+        /** Distance between two item centers, relative to the screen height. */
+        final float rowHeight;
+
+        private MenuLayout(float bodyTop, float bodyScale, float bodyLineStep,
+                float itemScale, float firstItemY, float rowHeight) {
+            this.bodyTop = bodyTop;
+            this.bodyScale = bodyScale;
+            this.bodyLineStep = bodyLineStep;
+            this.itemScale = itemScale;
+            this.firstItemY = firstItemY;
+            this.rowHeight = rowHeight;
+        }
+
+        /**
+         * @param screenHeight       screen height in pixels
+         * @param bodyLines          number of body text lines
+         * @param itemCount          number of menu items
+         * @param uiScale            density-aware UI scale
+         * @param lineHeightPerScale font line height in pixels at scale 1
+         */
+        static MenuLayout compute(float screenHeight, int bodyLines, int itemCount,
+                float uiScale, float lineHeightPerScale) {
+            // Below the title, which is drawn at 2.5x with its top at TITLE_TOP.
+            float bodyTop = Math.min(screenHeight * BODY_TOP, screenHeight * TITLE_TOP
+                    - lineHeightPerScale * 2.5f * uiScale - screenHeight * 0.02f);
+            float preferredBody = 1.2f * uiScale;
+            float preferredItem = (itemCount > 6 ? 1.4f : 1.8f) * uiScale;
+            float factor = 1f;
+            while (true) {
+                float bodyScale = preferredBody * factor;
+                float itemScale = preferredItem * factor;
+                float bodyStep = lineHeightPerScale * bodyScale * LINE_SPACING;
+                float itemLine = lineHeightPerScale * itemScale;
+                float first = screenHeight * FIRST_ITEM_Y;
+                if (bodyLines > 0) {
+                    float bodyBottom = bodyTop - bodyLines * bodyStep;
+                    first = Math.min(first,
+                            bodyBottom - screenHeight * BODY_GAP - itemLine / 2f);
+                }
+                float available = first - screenHeight * LAST_ITEM_Y;
+                float needed = Math.max(0, itemCount - 1) * itemLine * LINE_SPACING;
+                if ((needed <= available && first > screenHeight * LAST_ITEM_Y)
+                        || factor <= MIN_TEXT_FACTOR) {
+                    float firstRelative = first / screenHeight;
+                    float row = itemCount <= 1 ? ROW_HEIGHT
+                            : Math.min(ROW_HEIGHT, available / screenHeight / (itemCount - 1));
+                    return new MenuLayout(bodyTop, bodyScale, bodyStep, itemScale,
+                            firstRelative, row);
+                }
+                factor = Math.max(MIN_TEXT_FACTOR, factor * 0.92f);
+            }
+        }
+
+        /** @return the vertical center (y-up) of the item with the given index */
+        float itemCenterY(float screenHeight, int index) {
+            return screenHeight * (firstItemY - index * rowHeight);
+        }
+
+        /**
+         * Maps a touch position (y counted from the top, as reported by
+         * libGDX) to a menu item index, or -1 if no item was hit.
+         */
+        int itemIndexAt(float touchY, float screenHeight, int itemCount) {
+            float yUp = screenHeight - touchY;
+            for (int i = 0; i < itemCount; i++) {
+                if (Math.abs(yUp - itemCenterY(screenHeight, i))
+                        <= screenHeight * rowHeight / 2f) {
+                    return i;
+                }
+            }
+            return -1;
+        }
     }
 
     /** Draws the given text horizontally centered around the given y. */
@@ -121,40 +226,6 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     private float layoutHeightOffset(String text) {
         layout.setText(font, text);
         return layout.height / 2f;
-    }
-
-    /**
-     * @return the relative row height; shrinks for long lists so all
-     *         items stay above {@link #LAST_ITEM_Y}
-     */
-    static float rowHeight(int itemCount) {
-        if (itemCount <= 1) {
-            return ROW_HEIGHT;
-        }
-        return Math.min(ROW_HEIGHT,
-                (FIRST_ITEM_Y - LAST_ITEM_Y) / (itemCount - 1));
-    }
-
-    /** @return the vertical center (y-up) of the item with the given index */
-    static float itemCenterY(float screenHeight, int index, int itemCount) {
-        return screenHeight * FIRST_ITEM_Y
-                - index * screenHeight * rowHeight(itemCount);
-    }
-
-    /**
-     * Maps a touch position (y counted from the top, as reported by
-     * libGDX) to a menu item index, or -1 if no item was hit.
-     */
-    static int itemIndexAt(float touchY, float screenHeight, int itemCount) {
-        float yUp = screenHeight - touchY;
-        for (int i = 0; i < itemCount; i++) {
-            float center = itemCenterY(screenHeight, i, itemCount);
-            if (Math.abs(yUp - center)
-                    <= screenHeight * rowHeight(itemCount) / 2f) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     /** Chooses the given item and plays the menu confirmation sound. */
@@ -174,10 +245,8 @@ public abstract class TextMenuScreen extends ScreenAdapter {
             batch.dispose();
             batch = null;
         }
-        if (font != null) {
-            font.dispose();
-            font = null;
-        }
+        // The shared UI font is owned by UiFont and outlives screens.
+        font = null;
     }
 
     /** Keyboard and touch handling for the menu. */
@@ -218,7 +287,11 @@ public abstract class TextMenuScreen extends ScreenAdapter {
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-            int index = itemIndexAt(screenY, Gdx.graphics.getHeight(), items().size());
+            if (menuLayout == null) {
+                return false;
+            }
+            int index = menuLayout.itemIndexAt(screenY, Gdx.graphics.getHeight(),
+                    items().size());
             if (index < 0) {
                 return false;
             }
