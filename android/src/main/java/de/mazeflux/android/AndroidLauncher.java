@@ -36,6 +36,6 @@ public class AndroidLauncher extends AndroidApplication {
         configuration.renderUnderCutout = true;
         configuration.useAccelerometer = false;
         configuration.useCompass = false;
-        initialize(new MazeFluxGame(), configuration);
+        initialize(new MazeFluxGame(new AndroidHaptics(this)), configuration);
     }
 }

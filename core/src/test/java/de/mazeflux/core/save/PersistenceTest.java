@@ -29,6 +29,18 @@ class PersistenceTest {
     }
 
     @Test
+    void hapticsSettingDefaultsToOnAndPersists() {
+        KeyValueStore store = new InMemoryKeyValueStore();
+        GameSettings settings = new GameSettings(store);
+        assertTrue(settings.hapticsEnabled());
+        settings.toggleHaptics();
+        assertFalse(settings.hapticsEnabled());
+        assertFalse(new GameSettings(store).hapticsEnabled());
+        // Independent of the sound setting.
+        assertTrue(settings.soundEnabled());
+    }
+
+    @Test
     void highscoresAreSortedAndCapped() {
         HighscoreRepository repository =
                 new HighscoreRepository(new InMemoryKeyValueStore());

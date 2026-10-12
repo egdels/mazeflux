@@ -54,6 +54,11 @@ dokumentiert. Das Format orientiert sich an
   Spieler (Level 10 auf dem Testgerät: 73 statt 51 px pro Kachel).
   Gegner außerhalb des sichtbaren Bereichs werden mit farbigen
   Randpfeilen angezeigt
+* Haptisches Feedback bei Treffern, Levelabschluss und besiegten
+  Gegnern, abschaltbar unter „Einstellungen → Vibration“. Es nutzt
+  das View-Haptik-API und benötigt daher keine Android-Berechtigung;
+  Geräte ohne vordefinierte Klick-Effekte erhalten einen kurzen
+  Vibrationsimpuls als Ersatz
 
 ### Behoben
 

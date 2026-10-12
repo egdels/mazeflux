@@ -6,6 +6,7 @@ import com.badlogic.gdx.Input;
 
 import de.mazeflux.core.audio.GdxSoundPlayer;
 import de.mazeflux.core.audio.SoundPlayer;
+import de.mazeflux.core.haptics.Haptics;
 import de.mazeflux.core.input.BackKeyFilter;
 import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.save.GameSettings;
@@ -51,6 +52,17 @@ public class MazeFluxGame extends Game {
     private ProgressRepository progress;
     private GdxSoundPlayer soundPlayer;
     private final BackKeyFilter backKeyFilter = new BackKeyFilter();
+    private final Haptics platformHaptics;
+
+    /** Creates the game without haptic feedback (desktop). */
+    public MazeFluxGame() {
+        this(Haptics.NO_OP);
+    }
+
+    /** @param haptics platform haptic feedback, e.g. provided by the Android launcher */
+    public MazeFluxGame(Haptics haptics) {
+        this.platformHaptics = haptics != null ? haptics : Haptics.NO_OP;
+    }
 
     @Override
     public void create() {
@@ -67,6 +79,15 @@ public class MazeFluxGame extends Game {
         // the on-screen keyboard when it is pressed during play.
         Gdx.input.setCatchKey(Input.Keys.MENU, true);
         showMenu();
+    }
+
+    /** @return haptic feedback that respects the user's setting */
+    public Haptics haptics() {
+        return effect -> {
+            if (settings != null && settings.hapticsEnabled()) {
+                platformHaptics.perform(effect);
+            }
+        };
     }
 
     /** @return the filter shared by all screens against duplicate back presses */

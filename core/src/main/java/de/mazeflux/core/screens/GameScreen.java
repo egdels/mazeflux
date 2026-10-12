@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 
 import de.mazeflux.core.MazeFluxGame;
 import de.mazeflux.core.audio.SoundEffect;
+import de.mazeflux.core.haptics.HapticEffect;
 import de.mazeflux.core.input.KeyboardController;
 import de.mazeflux.core.input.SwipeDirectionListener;
 import de.mazeflux.core.level.Level;
@@ -282,16 +283,19 @@ public final class GameScreen extends ScreenAdapter {
         @Override
         public void onEnemyDefeated() {
             game.sounds().play(SoundEffect.ENEMY_DOWN);
+            game.haptics().perform(HapticEffect.LIGHT);
         }
 
         @Override
         public void onPlayerHit() {
             game.sounds().play(SoundEffect.PLAYER_HIT);
+            game.haptics().perform(HapticEffect.HIT);
         }
 
         @Override
         public void onLevelComplete() {
             game.sounds().play(SoundEffect.LEVEL_COMPLETE);
+            game.haptics().perform(HapticEffect.SUCCESS);
             game.progress().unlockLevel(levelNumber + 1);
             if (levelNumber >= MazeFluxGame.LEVEL_COUNT) {
                 submitScoreOnce();

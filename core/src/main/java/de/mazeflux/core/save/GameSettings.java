@@ -7,6 +7,7 @@ package de.mazeflux.core.save;
 public final class GameSettings {
 
     static final String KEY_SOUND = "soundEnabled";
+    static final String KEY_HAPTICS = "hapticsEnabled";
 
     private final KeyValueStore store;
 
@@ -28,5 +29,16 @@ public final class GameSettings {
     /** Toggles the sound setting and persists the new value. */
     public void toggleSound() {
         setSoundEnabled(!soundEnabled());
+    }
+
+    /** @return whether haptic feedback (vibration) is enabled (default: on) */
+    public boolean hapticsEnabled() {
+        return store.getBoolean(KEY_HAPTICS, true);
+    }
+
+    /** Toggles haptic feedback and persists the new value. */
+    public void toggleHaptics() {
+        store.putBoolean(KEY_HAPTICS, !hapticsEnabled());
+        store.flush();
     }
 }

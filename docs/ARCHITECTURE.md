@@ -66,6 +66,10 @@ interpoliert zwischen beiden Positionen mit
 `GameSimulation.interpolationAlpha()`, damit die Bewegung auch bei
 abweichender Bildwiederholrate (z. B. 90/120 Hz) gleichmäßig wirkt.
 
+Haptisches Feedback läuft über die Schnittstelle `Haptics`; der
+Android-Launcher liefert `AndroidHaptics` (View-Haptik, ohne
+Berechtigung), Desktop und Tests verwenden `Haptics.NO_OP`.
+
 `MazeViewport` bestimmt Kachelgröße und Position des Labyrinths:
 Kleine Labyrinthe werden eingepasst und zentriert. Kacheln werden aber
 nie kleiner als 26 dp, solange das Labyrinth entlang der anderen Achse
