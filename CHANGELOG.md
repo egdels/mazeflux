@@ -29,6 +29,16 @@ dokumentiert. Das Format orientiert sich an
   nach einer passenden Kreuzung biegt dort noch ab; ein nicht
   ausführbarer Richtungswunsch verfällt nach 2,5 Kacheln Laufweg, statt
   Kreuzungen später unerwartet auszulösen
+* Zurück-Taste und Escape pausieren das Spiel zuerst; erst ein
+  weiteres Zurück in der Pause beendet den Lauf, trägt den
+  Punktestand in die Highscores ein und führt ins Hauptmenü. Bisher
+  ging der Lauf ohne Nachfrage verloren
+* In der Pause setzt jeder Tipp das Spiel fort
+* Pause-, Level- und Game-over-Overlays dunkeln das Labyrinth ab und
+  zeigen Punkte, einen neuen Bestwert sowie Hinweise, was Tippen und
+  Zurück bewirken. Nach Levelende und Game-over werden Tipps 0,6 s
+  lang ignoriert, damit ein Tipp aus dem Spiel das Ergebnis nicht
+  überspringt
 
 ### Behoben
 

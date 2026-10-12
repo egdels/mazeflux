@@ -1,5 +1,10 @@
 package de.mazeflux.core.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
@@ -30,13 +35,31 @@ public final class HudRenderer implements Disposable {
     /** Width of each reserved side column in landscape, base pixels. */
     static final float SIDE_COLUMN = 170f;
 
+    /** Darkens the maze behind pause and result overlays. */
+    private static final Color DIM = new Color(0.02f, 0.03f, 0.07f, 0.72f);
+
+    /** Color of the secondary overlay lines (score, hints). */
+    private static final Color DETAIL_COLOR = new Color(0.75f, 0.85f, 0.95f, 1f);
+
+    /** Highlight color for a new best score. */
+    private static final Color HIGHLIGHT_COLOR = new Color(1f, 0.82f, 0.25f, 1f);
+
+    /** Overlay line announcing a new best score. */
+    static final String NEW_BEST_LINE = "Neuer Bestwert!";
+
     private final SpriteBatch batch = new SpriteBatch();
     private final BitmapFont font = new BitmapFont();
     private final GlyphLayout layout = new GlyphLayout();
+    private final Texture pixel;
 
     public HudRenderer() {
         font.getRegion().getTexture().setFilter(
                 Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        Pixmap white = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        white.setColor(Color.WHITE);
+        white.fill();
+        pixel = new Texture(white);
+        white.dispose();
     }
 
     /**
@@ -47,10 +70,31 @@ public final class HudRenderer implements Disposable {
      * @param screenHeight available height in pixels
      */
     public void render(GameSimulation simulation, float screenWidth, float screenHeight) {
+        render(simulation, screenWidth, screenHeight, true, false);
+    }
+
+    /**
+     * Draws score, lives and (if applicable) a state overlay with
+     * details such as the reached score and what a tap does.
+     *
+     * @param acceptsContinue whether the continue hint of a result
+     *                        overlay is shown (false during the short
+     *                        delay in which taps are ignored)
+     * @param newBestScore    whether the finished run set a new best score
+     */
+    public void render(GameSimulation simulation, float screenWidth, float screenHeight,
+            boolean acceptsContinue, boolean newBestScore) {
         float uiScale = UiScale.factor();
         float margin = MARGIN * uiScale;
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenWidth, screenHeight);
         batch.begin();
+        GameState state = simulation.state();
+        if (dimsMaze(state)) {
+            batch.setColor(DIM);
+            batch.draw(pixel, 0f, 0f, screenWidth, screenHeight);
+            batch.setColor(Color.WHITE);
+        }
+        font.setColor(Color.WHITE);
         font.getData().setScale(1.5f * uiScale);
         font.draw(batch, "Punkte: " + simulation.score(), margin, screenHeight - margin);
         layout.setText(font, "Leben: " + simulation.lives());
@@ -63,15 +107,59 @@ public final class HudRenderer implements Disposable {
                     bounds.x + (bounds.width - layout.width) / 2f,
                     bounds.y + (bounds.height + layout.height) / 2f);
         }
-        String overlay = overlayText(simulation.state());
+        String overlay = overlayText(state);
         if (overlay != null) {
             font.getData().setScale(2.5f * uiScale);
             layout.setText(font, overlay);
-            font.draw(batch, layout,
-                    (screenWidth - layout.width) / 2f,
-                    (screenHeight + layout.height) / 2f);
+            float titleY = (screenHeight + layout.height) / 2f + 40f * uiScale;
+            font.draw(batch, layout, (screenWidth - layout.width) / 2f, titleY);
+            font.getData().setScale(1.3f * uiScale);
+            float lineY = titleY - layout.height - 28f * uiScale;
+            for (String line : overlayDetails(state, simulation.score(),
+                    acceptsContinue, newBestScore)) {
+                font.setColor(NEW_BEST_LINE.equals(line) ? HIGHLIGHT_COLOR : DETAIL_COLOR);
+                layout.setText(font, line);
+                font.draw(batch, layout, (screenWidth - layout.width) / 2f, lineY);
+                lineY -= layout.height + 18f * uiScale;
+            }
+            font.setColor(Color.WHITE);
         }
         batch.end();
+    }
+
+    /** @return whether the maze is darkened behind the overlay of the given state */
+    static boolean dimsMaze(GameState state) {
+        return state == GameState.PAUSED || state.isTerminal();
+    }
+
+    /**
+     * @return the secondary overlay lines for the given state: the
+     *         reached score, a new best score and what tap and back do
+     */
+    static List<String> overlayDetails(GameState state, int score,
+            boolean acceptsContinue, boolean newBestScore) {
+        List<String> lines = new ArrayList<>();
+        switch (state) {
+            case PAUSED:
+                lines.add("Tippen: weiterspielen");
+                lines.add("Zurück: Hauptmenü");
+                break;
+            case LEVEL_COMPLETE:
+            case GAME_OVER:
+                lines.add("Punkte: " + score);
+                if (newBestScore) {
+                    lines.add(NEW_BEST_LINE);
+                }
+                if (acceptsContinue) {
+                    lines.add(state == GameState.GAME_OVER
+                            ? "Tippen: neuer Versuch" : "Tippen: weiter");
+                }
+                lines.add("Zurück: Hauptmenü");
+                break;
+            default:
+                break;
+        }
+        return lines;
     }
 
     /**
@@ -152,6 +240,7 @@ public final class HudRenderer implements Disposable {
     @Override
     public void dispose() {
         font.dispose();
+        pixel.dispose();
         batch.dispose();
     }
 }

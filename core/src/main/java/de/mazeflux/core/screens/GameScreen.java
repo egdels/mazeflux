@@ -1,5 +1,7 @@
 package de.mazeflux.core.screens;
 
+import java.util.List;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
@@ -22,6 +24,7 @@ import de.mazeflux.core.sim.DifficultySettings;
 import de.mazeflux.core.sim.Direction;
 import de.mazeflux.core.sim.GameEventListener;
 import de.mazeflux.core.sim.GameSimulation;
+import de.mazeflux.core.sim.GameState;
 
 /**
  * Session 6: the actual gameplay, previously the whole application.
@@ -31,12 +34,26 @@ import de.mazeflux.core.sim.GameSimulation;
  * over the score is submitted to the local highscore list and the
  * menu action restarts the current level with a fresh score. The game
  * can be paused via P, Space or the dedicated pause button in the
- * HUD; Escape or the Android back key lead back to the main menu.
+ * HUD. Escape or the Android back key first pause the game; pressed
+ * again while paused they end the run and lead back to the main menu.
+ * After a finished level or a game over, a short delay prevents a tap
+ * meant for the game from skipping the result overlay.
  */
 public final class GameScreen extends ScreenAdapter {
 
     /** Dark network-blue background behind the maze. */
     private static final Color BACKGROUND = new Color(0.04f, 0.06f, 0.12f, 1f);
+
+    /** Taps and keys only continue after a result overlay was visible this long. */
+    static final float CONTINUE_DELAY_SECONDS = 0.6f;
+
+    /** What the back key does in a given state. */
+    enum BackAction {
+        /** Pause the running game. */
+        PAUSE,
+        /** End the run and return to the main menu. */
+        LEAVE
+    }
 
     private final MazeFluxGame game;
 
@@ -46,6 +63,9 @@ public final class GameScreen extends ScreenAdapter {
     private LevelRenderer levelRenderer;
     private HudRenderer hudRenderer;
     private boolean scoreSubmitted;
+    private boolean newBestScore;
+    private GameState shownState;
+    private float stateSeconds;
 
     public GameScreen(MazeFluxGame game, int startLevel) {
         this.game = game;
@@ -71,14 +91,15 @@ public final class GameScreen extends ScreenAdapter {
 
     /**
      * Handles taps: after a completed level or a game over any tap
-     * continues, otherwise only a tap on the dedicated pause button
-     * toggles the pause. Swipes elsewhere can no longer accidentally
-     * pause the game.
+     * continues (after a short delay), while paused any tap resumes,
+     * otherwise only a tap on the dedicated pause button pauses.
+     * Swipes elsewhere can no longer accidentally pause the game.
      */
     private boolean onTap(float x, float y) {
         switch (simulation.state()) {
             case LEVEL_COMPLETE:
             case GAME_OVER:
+            case PAUSED:
                 onMenuAction();
                 return true;
             default:
@@ -102,6 +123,36 @@ public final class GameScreen extends ScreenAdapter {
         simulation = new GameSimulation(level, 0L,
                 DifficultySettings.forLevel(number), lives, score);
         simulation.setEventListener(new SoundAndProgressListener());
+        newBestScore = false;
+        shownState = simulation.state();
+        stateSeconds = 0f;
+    }
+
+    /** @return what the back key does in the given state */
+    static BackAction backAction(GameState state) {
+        return state.isActive() ? BackAction.PAUSE : BackAction.LEAVE;
+    }
+
+    /**
+     * @return whether a result overlay (level complete or game over)
+     *         has been shown long enough to accept the continue action
+     */
+    static boolean acceptsContinue(GameState state, float secondsInState) {
+        return !state.isTerminal() || secondsInState >= CONTINUE_DELAY_SECONDS;
+    }
+
+    /**
+     * Back key or Escape: pauses a running game; while paused or after
+     * the run has ended, the run is finished (its score is recorded)
+     * and the main menu is shown.
+     */
+    private void onBack() {
+        if (backAction(simulation.state()) == BackAction.PAUSE) {
+            simulation.pause();
+            return;
+        }
+        submitScoreOnce();
+        game.showMenu();
     }
 
     /**
@@ -112,6 +163,9 @@ public final class GameScreen extends ScreenAdapter {
      * score and fresh lives.
      */
     private void onMenuAction() {
+        if (!acceptsContinue(simulation.state(), stateSeconds)) {
+            return;
+        }
         switch (simulation.state()) {
             case LEVEL_COMPLETE:
                 if (levelNumber < MazeFluxGame.LEVEL_COUNT) {
@@ -137,13 +191,22 @@ public final class GameScreen extends ScreenAdapter {
     private void submitScoreOnce() {
         if (!scoreSubmitted) {
             scoreSubmitted = true;
-            game.highscores().submit(simulation.score());
+            int score = simulation.score();
+            List<Integer> previous = game.highscores().highscores();
+            newBestScore = score > 0 && (previous.isEmpty() || score > previous.get(0));
+            game.highscores().submit(score);
         }
     }
 
     @Override
     public void render(float delta) {
         simulation.advance(delta);
+        if (simulation.state() != shownState) {
+            shownState = simulation.state();
+            stateSeconds = 0f;
+        } else {
+            stateSeconds += delta;
+        }
         ScreenUtils.clear(BACKGROUND);
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
@@ -152,7 +215,8 @@ public final class GameScreen extends ScreenAdapter {
         Rectangle playArea = HudRenderer.playArea(width, height, UiScale.factor());
         levelRenderer.render(level, simulation, delta,
                 playArea.x, playArea.y, playArea.width, playArea.height);
-        hudRenderer.render(simulation, width, height);
+        hudRenderer.render(simulation, width, height,
+                acceptsContinue(simulation.state(), stateSeconds), newBestScore);
     }
 
     /** Halts the simulation when the app goes to the background. */
@@ -180,7 +244,7 @@ public final class GameScreen extends ScreenAdapter {
         }
     }
 
-    /** Escape or the Android back key pause and return to the menu. */
+    /** Escape or the Android back key: pause first, then return to the menu. */
     private final class BackToMenuHandler extends InputAdapter {
 
         @Override
@@ -193,9 +257,9 @@ public final class GameScreen extends ScreenAdapter {
                 return true;
             }
             // The Android back gesture is delivered on the UI thread;
-            // screen changes create GL resources and must run on the
-            // render thread.
-            Gdx.app.postRunnable(game::showMenu);
+            // the simulation and screen changes (which create GL
+            // resources) must only be touched on the render thread.
+            Gdx.app.postRunnable(GameScreen.this::onBack);
             return true;
         }
     }
