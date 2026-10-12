@@ -48,7 +48,9 @@ jedem Testlauf (`./gradlew :core:test`) alle Leveldateien in
 mitgelieferten Level, dass jeder Gegnerstart mindestens 6 Kacheln
 Laufweg (ohne Teleporter) vom Spielerstart entfernt liegt; sonst
 erreicht ein Gegner den Spieler direkt nach dem Bereit-Countdown,
-bevor dieser reagieren kann.
+bevor dieser reagieren kann. Außerdem darf keine Sackgasse tiefer als
+2 Kacheln sein (Teleporter zählen als Verbindung); siehe
+`docs/GAMEPLAY_RULES.md`, Abschnitt „Levelaufbau“.
 
 ## Beispiel
 

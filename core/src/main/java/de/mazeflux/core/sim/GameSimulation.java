@@ -277,6 +277,11 @@ public final class GameSimulation {
             eventListener.onGameOver();
         } else {
             player = new PlayerActor(playerStart);
+            // Like a fresh start, the next life begins with a SCATTER
+            // phase; continuing an interrupted CHASE phase would let
+            // the enemies hunt the respawned player right away.
+            globalMode = EnemyState.SCATTER;
+            modeTimer = settings.scatterSeconds();
             for (EnemyActor enemy : enemies) {
                 enemy.resetToStart(globalMode);
             }

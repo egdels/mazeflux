@@ -49,11 +49,18 @@ class DifficultySettingsTest {
                     "enemies must stay catchable, level " + level);
             assertTrue(settings.vulnerableEnemySpeed() < settings.enemySpeed(),
                     "vulnerable enemies must be slower, level " + level);
-            assertTrue(settings.vulnerableSeconds() > 0f,
+            assertTrue(settings.vulnerableSeconds() >= 1.5f - 1e-4f,
                     "vulnerability must remain usable, level " + level);
             assertTrue(settings.respawnSeconds() > 0f,
                     "respawn wait must stay positive, level " + level);
         }
+    }
+
+    @Test
+    void vulnerabilityShrinksFromSixToOneAndAHalfSeconds() {
+        assertEquals(6.0f, DifficultySettings.forLevel(1).vulnerableSeconds(), 1e-4f);
+        assertEquals(1.5f, DifficultySettings.forLevel(DifficultySettings.MAX_LEVEL)
+                .vulnerableSeconds(), 1e-4f);
     }
 
     @Test

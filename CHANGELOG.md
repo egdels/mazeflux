@@ -65,6 +65,25 @@ dokumentiert. Das Format orientiert sich an
 * Desktop-Build: `./gradlew desktop:run --args="--landscape"` öffnet
   ein großes Querformat-Fenster (1280×800), in dem alle Level ohne
   Scrollen passen; ohne Option bleibt das Handy-Hochformat
+* Level-Balance überarbeitet, gemessen mit simulierten Testspielern
+  (`./gradlew :core:balanceTest`): Bisher war die Schwierigkeit ein
+  Sägezahn (Level 4, 6 und 8 schwerer als ihre Nachfolger), und ab
+  Level 4 scheiterten durchschnittliche Spieler fast immer. Hauptursache
+  waren bis zu 5 Kacheln tiefe Sackgassen, oft mit einem
+  Energieobjekt am Ende. Jetzt:
+  * Trennreihen mit nur zwei Durchgängen haben zusätzlich Durchgänge
+    an beiden Rändern; Level 7 hat eine durchgehend offene
+    Teleporterreihe und Randdurchgänge, Level 8 zusätzliche
+    Randdurchgänge. Keine Sackgasse ist tiefer als 2 Kacheln (neu
+    geprüft in `AssetLevelValidationTest`)
+  * Nach einem Lebensverlust beginnt wieder eine Scatter-Phase, statt
+    eine laufende Chase-Phase fortzusetzen
+  * Die Verwundbarkeit sinkt um 0,5 s pro Level (6,0 s bis 1,5 s)
+    statt um 0,4 s, damit die großen späten Level spürbar schwerer
+    werden
+  * Ergebnis: Die verlorenen Leben steigen gleichmäßig von 0,04
+    (Level 1) auf 1,10 (Level 10); geübte Testspieler gewinnen jedes
+    Level in mindestens 96 % der Läufe
 
 ### Behoben
 

@@ -218,6 +218,25 @@ class EnemyBehaviorTest {
         assertEquals(EnemyState.SCATTER, simulation.globalMode());
     }
 
+    @Test
+    void lostLifeRestartsWithAScatterPhase() {
+        GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
+        advanceSteps(simulation, (int) (GameSimulation.SCATTER_SECONDS
+                / GameSimulation.STEP_SECONDS) + 2);
+        assertEquals(EnemyState.CHASE, simulation.globalMode());
+
+        simulation.loseLife();
+        ReadyPhase.skip(simulation);
+
+        // The respawned player is not hunted right away: a full
+        // SCATTER phase passes before the enemies chase again.
+        assertEquals(EnemyState.SCATTER, simulation.globalMode());
+        advanceSteps(simulation, (int) (GameSimulation.SCATTER_SECONDS
+                / GameSimulation.STEP_SECONDS) - 2);
+        assertEquals(EnemyState.SCATTER, simulation.globalMode());
+    }
+
     // --- full simulation --------------------------------------------------
 
     private static Level parse(String... rows) {

@@ -15,6 +15,14 @@ public final class DifficultySettings {
     /** Number of levels the difficulty curve is defined for. */
     public static final int MAX_LEVEL = 10;
 
+    /**
+     * Vulnerability lost per level, in seconds (6.0 s in level 1 down
+     * to 1.5 s in level 10). Measured with simulated test players,
+     * this is the lever that raises the difficulty of the later,
+     * larger levels most reliably without making them unfair.
+     */
+    static final float VULNERABLE_SECONDS_PER_LEVEL = 0.5f;
+
     private final float enemySpeed;
     private final float vulnerableEnemySpeed;
     private final float vulnerableSeconds;
@@ -43,7 +51,7 @@ public final class DifficultySettings {
         return new DifficultySettings(
                 EnemyActor.NORMAL_SPEED + 0.05f * step,
                 EnemyActor.VULNERABLE_SPEED + 0.05f * step,
-                EnemyActor.VULNERABLE_SECONDS - 0.4f * step,
+                EnemyActor.VULNERABLE_SECONDS - VULNERABLE_SECONDS_PER_LEVEL * step,
                 GameSimulation.SCATTER_SECONDS - 0.3f * step,
                 GameSimulation.CHASE_SECONDS + 1.0f * step,
                 EnemyActor.RESPAWN_SECONDS - 0.05f * step);

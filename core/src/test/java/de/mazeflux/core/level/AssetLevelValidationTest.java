@@ -35,6 +35,14 @@ class AssetLevelValidationTest {
      */
     static final int MIN_ENEMY_START_DISTANCE = 6;
 
+    /**
+     * Maximum depth of a dead-end branch in tiles. Deeper dead ends
+     * (especially with an energy item at their end) are death traps in
+     * a chase game: once an enemy follows the player in, there is no
+     * way out.
+     */
+    static final int MAX_DEAD_END_DEPTH = 2;
+
     @Test
     void allShippedLevelsAreValid() throws IOException {
         LevelParser parser = new LevelParser();
@@ -60,6 +68,60 @@ class AssetLevelValidationTest {
                                 + distance + " tiles from the player (minimum "
                                 + MIN_ENEMY_START_DISTANCE + ")");
             }
+        }
+    }
+
+    @Test
+    void noLevelHasDeepDeadEnds() throws IOException {
+        LevelParser parser = new LevelParser();
+        for (Path file : levelFiles()) {
+            Level level = parser.parse(readLevel(file));
+            int depth = maxDeadEndDepth(level);
+            assertTrue(depth <= MAX_DEAD_END_DEPTH,
+                    file.getFileName() + ": dead end of depth " + depth
+                            + " (maximum " + MAX_DEAD_END_DEPTH + ")");
+        }
+    }
+
+    /**
+     * Repeatedly removes tiles with at most one remaining neighbor
+     * (teleport links count as neighbors); the number of rounds until
+     * nothing is removed anymore is the depth of the deepest dead end.
+     */
+    static int maxDeadEndDepth(Level level) {
+        TileMap map = level.tileMap();
+        java.util.Set<GridPosition> alive = new java.util.HashSet<>();
+        for (int y = 0; y < map.height(); y++) {
+            for (int x = 0; x < map.width(); x++) {
+                if (map.isWalkable(x, y)) {
+                    alive.add(new GridPosition(x, y));
+                }
+            }
+        }
+        int rounds = 0;
+        while (true) {
+            List<GridPosition> dead = new java.util.ArrayList<>();
+            for (GridPosition tile : alive) {
+                int neighbors = 0;
+                for (int[] offset : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    if (alive.contains(new GridPosition(tile.x() + offset[0],
+                            tile.y() + offset[1]))) {
+                        neighbors++;
+                    }
+                }
+                GridPosition linked = level.teleportLinks().get(tile);
+                if (linked != null && alive.contains(linked)) {
+                    neighbors++;
+                }
+                if (neighbors <= 1) {
+                    dead.add(tile);
+                }
+            }
+            if (dead.isEmpty()) {
+                return rounds;
+            }
+            alive.removeAll(dead);
+            rounds++;
         }
     }
 
