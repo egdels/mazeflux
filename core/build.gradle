@@ -27,8 +27,28 @@ dependencies {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // The level balance check takes minutes; see balanceTest.
+        excludeTags 'balance'
+    }
     testLogging {
         events 'passed', 'skipped', 'failed'
     }
+}
+
+// Plays every shipped level with simulated test players and checks
+// that all levels are playable and the difficulty rises.
+tasks.register('balanceTest', Test) {
+    description = 'Checks playability and difficulty progression of the shipped levels.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'balance'
+    }
+    testLogging {
+        events 'passed', 'failed'
+        showStandardStreams = true
+    }
+    outputs.upToDateWhen { false }
 }

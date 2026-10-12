@@ -39,6 +39,10 @@ or set `ANDROID_HOME`.
 ./gradlew desktop:run
 ./gradlew desktop:run --args="--landscape"
 
+# check that every level is playable and the difficulty rises
+# (simulated test players, takes several minutes)
+./gradlew core:balanceTest
+
 # watch the auto-solver play through all levels (development only)
 # optional: -PsolverArgs="<startLevel> <speedFactor>"
 ./gradlew desktop:runSolver
