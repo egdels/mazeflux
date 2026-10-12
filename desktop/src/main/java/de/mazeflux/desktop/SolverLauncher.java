@@ -15,7 +15,6 @@ import de.mazeflux.core.render.LevelRenderer;
 import de.mazeflux.core.sim.AutoPilot;
 import de.mazeflux.core.sim.DifficultySettings;
 import de.mazeflux.core.sim.GameSimulation;
-import de.mazeflux.core.sim.GameState;
 
 /**
  * Watchable desktop solver: opens a window and lets the
@@ -118,10 +117,11 @@ public final class SolverLauncher {
                 return;
             }
             switch (simulation.state()) {
+                case READY:
                 case RUNNING:
                     accumulator += Math.min(delta, 0.25f) * speed;
                     while (accumulator >= GameSimulation.STEP_SECONDS
-                            && simulation.state() == GameState.RUNNING) {
+                            && simulation.state().isActive()) {
                         autoPilot.steer(simulation);
                         simulation.step();
                         accumulator -= GameSimulation.STEP_SECONDS;

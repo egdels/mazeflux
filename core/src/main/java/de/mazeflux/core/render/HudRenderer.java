@@ -123,6 +123,7 @@ public final class HudRenderer implements Disposable {
      */
     static String pauseButtonLabel(GameState state) {
         switch (state) {
+            case READY:
             case RUNNING:
                 return "| |";
             case PAUSED:
@@ -135,6 +136,8 @@ public final class HudRenderer implements Disposable {
     /** @return the overlay message for the given state, or null while running */
     static String overlayText(GameState state) {
         switch (state) {
+            case READY:
+                return "BEREIT";
             case PAUSED:
                 return "PAUSE";
             case LEVEL_COMPLETE:

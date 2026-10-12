@@ -60,7 +60,7 @@ class AutoPilotPlaythroughTest {
                 DifficultySettings.forLevel(number), GameSimulation.MAX_LIVES, 0);
         AutoPilot autoPilot = new AutoPilot(level, seed);
         for (int step = 0; step < MAX_STEPS; step++) {
-            if (simulation.state() != GameState.RUNNING) {
+            if (!simulation.state().isActive()) {
                 break;
             }
             autoPilot.steer(simulation);

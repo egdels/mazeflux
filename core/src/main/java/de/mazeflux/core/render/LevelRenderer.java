@@ -103,6 +103,10 @@ public final class LevelRenderer implements Disposable {
         animationTime += delta;
         TileMap map = level.tileMap();
         PlayerActor player = simulation.player();
+        // Actors are drawn between their last two fixed-step positions,
+        // so movement stays smooth when the display refresh rate does
+        // not match the simulation rate.
+        float alpha = simulation.interpolationAlpha();
         float tileSize = Math.min(areaWidth / map.width(), areaHeight / map.height());
         float offsetX = areaX + (areaWidth - tileSize * map.width()) / 2f;
         float offsetY = areaY + (areaHeight - tileSize * map.height()) / 2f;
@@ -122,10 +126,10 @@ public final class LevelRenderer implements Disposable {
         for (GridPosition pos : simulation.remainingEnergyItems()) {
             drawEnergyItem(map, pos, tileSize, offsetX, offsetY);
         }
-        drawPlayer(map, player, tileSize, offsetX, offsetY);
+        drawPlayer(map, player, alpha, tileSize, offsetX, offsetY);
         int enemyIndex = 0;
         for (EnemyActor enemy : simulation.enemies()) {
-            drawEnemy(map, enemy, enemyIndex++, tileSize, offsetX, offsetY);
+            drawEnemy(map, enemy, enemyIndex++, alpha, tileSize, offsetX, offsetY);
         }
         shapes.end();
     }
@@ -279,10 +283,10 @@ public final class LevelRenderer implements Disposable {
      * and a spark leads at its front edge; while standing the pulse
      * breathes with a slow, calm rhythm.
      */
-    private void drawPlayer(TileMap map, PlayerActor player, float tileSize,
+    private void drawPlayer(TileMap map, PlayerActor player, float alpha, float tileSize,
                             float offsetX, float offsetY) {
-        float centerX = offsetX + (player.x() + 0.5f) * tileSize;
-        float centerY = offsetY + (map.height() - 1 - player.y() + 0.5f) * tileSize;
+        float centerX = offsetX + (player.renderX(alpha) + 0.5f) * tileSize;
+        float centerY = offsetY + (map.height() - 1 - player.renderY(alpha) + 0.5f) * tileSize;
         Direction direction = player.currentDirection();
         if (direction != null) {
             playerFacing = direction;
@@ -354,11 +358,11 @@ public final class LevelRenderer implements Disposable {
         }
     }
 
-    private void drawEnemy(TileMap map, EnemyActor enemy, int index, float tileSize,
-                           float offsetX, float offsetY) {
+    private void drawEnemy(TileMap map, EnemyActor enemy, int index, float alpha,
+                           float tileSize, float offsetX, float offsetY) {
         float phase = index * 1.7f;
-        float centerX = offsetX + (enemy.x() + 0.5f) * tileSize;
-        float centerY = offsetY + (map.height() - 1 - enemy.y() + 0.5f) * tileSize;
+        float centerX = offsetX + (enemy.renderX(alpha) + 0.5f) * tileSize;
+        float centerY = offsetY + (map.height() - 1 - enemy.renderY(alpha) + 0.5f) * tileSize;
         EnemyState state = enemy.state();
         if (state == EnemyState.VULNERABLE) {
             boolean flashing = enemy.vulnerableSecondsLeft() < FLASH_WARNING_SECONDS

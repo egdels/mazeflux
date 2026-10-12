@@ -50,6 +50,9 @@ public final class EnemyActor {
 
     private float x;
     private float y;
+    /** Position before the last step, for render interpolation. */
+    private float previousX;
+    private float previousY;
     private Direction currentDirection;
     private EnemyState state;
     private float stateTimer;
@@ -72,6 +75,8 @@ public final class EnemyActor {
         this.state = initialState;
         this.x = start.x();
         this.y = start.y();
+        this.previousX = x;
+        this.previousY = y;
     }
 
     public EnemyType type() {
@@ -90,6 +95,22 @@ public final class EnemyActor {
     /** @return continuous y position in tile units */
     public float y() {
         return y;
+    }
+
+    /**
+     * @param alpha progress into the next fixed step (0..1)
+     * @return x position interpolated between the last two steps
+     */
+    public float renderX(float alpha) {
+        return previousX + (x - previousX) * alpha;
+    }
+
+    /**
+     * @param alpha progress into the next fixed step (0..1)
+     * @return y position interpolated between the last two steps
+     */
+    public float renderY(float alpha) {
+        return previousY + (y - previousY) * alpha;
     }
 
     /** @return the tile whose center is closest to the enemy */
@@ -150,6 +171,8 @@ public final class EnemyActor {
     void resetToStart(EnemyState mode) {
         x = start.x();
         y = start.y();
+        previousX = x;
+        previousY = y;
         currentDirection = null;
         reversalPending = false;
         wanderTarget = null;
@@ -170,6 +193,8 @@ public final class EnemyActor {
     void step(TileMap map, float stepSeconds, EnemyState globalMode,
               GridPosition playerTile, Direction playerDirection,
               GridPosition referenceTile) {
+        previousX = x;
+        previousY = y;
         if (state == EnemyState.RESPAWNING) {
             stateTimer -= stepSeconds;
             if (stateTimer <= 0f) {

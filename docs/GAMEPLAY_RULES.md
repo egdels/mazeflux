@@ -10,6 +10,11 @@ Schwierigkeitskurve der zehn mitgelieferten Level (Stand Sitzung 5).
   abzuschließen.
 * Kontakt mit einem gefährlichen Gegner kostet ein Leben; beim
   Verlust des letzten Lebens endet das Spiel (Game-over).
+* Zu Beginn jedes Levels und nach jedem Lebensverlust läuft ein
+  Bereit-Countdown von 2,0 s („BEREIT“): Spieler und Gegner stehen
+  still, eine Richtung kann aber schon gewählt werden und wird mit dem
+  Ende des Countdowns ausgeführt. Gegner starten mindestens 6 Kacheln
+  Laufweg vom Spieler entfernt.
 * Energieobjekte machen alle aktiven Gegner für begrenzte Zeit
   verwundbar; verwundbare Gegner sind langsamer, fliehen und können
   ausgeschaltet werden. Ausgeschaltete Gegner kehren mit 6,0

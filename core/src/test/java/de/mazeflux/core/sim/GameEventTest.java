@@ -72,6 +72,7 @@ class GameEventTest {
         // Sandbox simulation without enemies keeps the run deterministic.
         GameSimulation simulation = new GameSimulation(level.tileMap(),
                 level.playerStart(), level.collectibles(), level.energyItems());
+        ReadyPhase.skip(simulation);
         RecordingListener listener = new RecordingListener();
         simulation.setEventListener(listener);
         simulation.requestDirection(Direction.RIGHT);
@@ -94,6 +95,7 @@ class GameEventTest {
                 level.playerStart(),
                 Collections.singleton(new GridPosition(2, 1)),
                 Collections.emptySet());
+        ReadyPhase.skip(simulation);
         RecordingListener listener = new RecordingListener();
         simulation.setEventListener(listener);
         simulation.requestDirection(Direction.RIGHT);
@@ -110,6 +112,7 @@ class GameEventTest {
         Level level = parse(ITEM_LEVEL);
         GameSimulation simulation = new GameSimulation(level.tileMap(),
                 level.playerStart(), level.collectibles(), level.energyItems());
+        ReadyPhase.skip(simulation);
         RecordingListener listener = new RecordingListener();
         simulation.setEventListener(listener);
         simulation.loseLife();

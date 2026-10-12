@@ -63,8 +63,8 @@ class GameStateTransitionTest {
 
     private static GameSimulation corridorSimulation(Set<GridPosition> collectibles,
                                                      Set<GridPosition> energyItems) {
-        return new GameSimulation(corridorMap(), new GridPosition(1, 1),
-                collectibles, energyItems);
+        return ReadyPhase.skip(new GameSimulation(corridorMap(), new GridPosition(1, 1),
+                collectibles, energyItems));
     }
 
     @Test
@@ -199,9 +199,62 @@ class GameStateTransitionTest {
         simulation.loseLife();
 
         assertEquals(GameSimulation.STARTING_LIVES - 1, simulation.lives());
-        assertEquals(GameState.RUNNING, simulation.state());
+        assertEquals(GameState.READY, simulation.state());
         assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
         assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
+    }
+
+    @Test
+    void newSimulationHoldsActorsDuringReadyCountdown() {
+        GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1),
+                positions(new GridPosition(5, 1)), Collections.emptySet());
+        assertEquals(GameState.READY, simulation.state());
+
+        // A direction chosen during the countdown is kept ...
+        simulation.requestDirection(Direction.RIGHT);
+        for (int i = 0; i < 19; i++) {
+            simulation.advance(0.1f);
+        }
+        assertEquals(GameState.READY, simulation.state());
+        assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
+
+        // ... and applied as soon as the countdown is over.
+        simulation.advance(0.2f);
+        assertEquals(GameState.RUNNING, simulation.state());
+        assertTrue(simulation.player().x() > 1f);
+    }
+
+    @Test
+    void losingLifeRestartsReadyCountdown() {
+        GameSimulation simulation = corridorSimulation(
+                positions(new GridPosition(5, 1)),
+                Collections.emptySet());
+
+        simulation.loseLife();
+
+        assertEquals(GameState.READY, simulation.state());
+        assertEquals(GameSimulation.READY_SECONDS, simulation.readySecondsLeft(),
+                POSITION_TOLERANCE);
+        simulation.advance(0.2f);
+        simulation.advance(0.2f);
+        assertEquals(GameSimulation.READY_SECONDS - 0.4f, simulation.readySecondsLeft(),
+                GameSimulation.STEP_SECONDS);
+    }
+
+    @Test
+    void pauseDuringReadyResumesIntoReady() {
+        GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1),
+                positions(new GridPosition(5, 1)), Collections.emptySet());
+        simulation.advance(0.5f);
+        float left = simulation.readySecondsLeft();
+
+        simulation.togglePause();
+        assertEquals(GameState.PAUSED, simulation.state());
+        simulation.advance(5f);
+
+        simulation.togglePause();
+        assertEquals(GameState.READY, simulation.state());
+        assertEquals(left, simulation.readySecondsLeft(), POSITION_TOLERANCE);
     }
 
     @Test

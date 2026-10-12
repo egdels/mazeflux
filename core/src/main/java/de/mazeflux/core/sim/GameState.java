@@ -6,8 +6,11 @@ package de.mazeflux.core.sim;
  * tested in one place:
  *
  * <pre>
+ * READY    -> RUNNING         (ready countdown elapsed)
+ * READY    -> PAUSED          (pause)
+ * RUNNING  -> READY           (life lost, lives left)
  * RUNNING  -> PAUSED          (pause)
- * PAUSED   -> RUNNING         (resume)
+ * PAUSED   -> READY/RUNNING   (resume, back to the paused state)
  * RUNNING  -> LEVEL_COMPLETE  (last normal collectible collected)
  * RUNNING  -> GAME_OVER       (last life lost)
  * </pre>
@@ -16,6 +19,13 @@ package de.mazeflux.core.sim;
  * platform layer starts a new simulation to play again.
  */
 public enum GameState {
+
+    /**
+     * Short countdown at the start of a level and after a lost life:
+     * all actors stand still, but direction wishes are already
+     * accepted so the player can leave immediately afterwards.
+     */
+    READY,
 
     /** Simulation is advancing; input is processed. */
     RUNNING,
@@ -28,6 +38,11 @@ public enum GameState {
 
     /** The player lost the last life. Terminal. */
     GAME_OVER;
+
+    /** @return whether simulation steps are executed in this state */
+    public boolean isActive() {
+        return this == READY || this == RUNNING;
+    }
 
     /** @return whether this state can never be left again */
     public boolean isTerminal() {

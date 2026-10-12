@@ -44,17 +44,21 @@ präziser Fehlermeldung ab, wenn eine der folgenden Regeln verletzt ist:
 
 Der Test `de.mazeflux.core.level.AssetLevelValidationTest` prüft bei
 jedem Testlauf (`./gradlew :core:test`) alle Leveldateien in
-`assets/levels/` gegen diese Regeln.
+`assets/levels/` gegen diese Regeln. Zusätzlich verlangt er für die
+mitgelieferten Level, dass jeder Gegnerstart mindestens 6 Kacheln
+Laufweg (ohne Teleporter) vom Spielerstart entfernt liegt; sonst
+erreicht ein Gegner den Spieler direkt nach dem Bereit-Countdown,
+bevor dieser reagieren kann.
 
 ## Beispiel
 
 ```text
 #############
-#o....#....o#
+#o...1#2...o#
 #.###.#.###.#
-#.....1.....#
+#...........#
 #.###.#.###.#
-T..#..2..#..T
+T..#.....#..T
 #.###.#.###.#
 #.....P.....#
 #.###.#.###.#

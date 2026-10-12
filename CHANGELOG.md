@@ -6,6 +6,25 @@ dokumentiert. Das Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert (Spielgefühl)
+
+* Neuer Spielzustand `READY`: Zu Beginn jedes Levels und nach jedem
+  Lebensverlust stehen alle Figuren 2 s still („BEREIT“). Eine
+  Richtung kann schon gewählt werden. Bisher lief das Spiel nach
+  einem Treffer sofort weiter, sodass nah startende Gegner mehrere
+  Leben in Folge kosten konnten (Level 7: Game-over nach ~1,5 s ohne
+  Reaktionsmöglichkeit)
+* Gegnerstarts in Level 1 und Level 7 weiter vom Spielerstart entfernt;
+  `AssetLevelValidationTest` prüft jetzt einen Mindestabstand von
+  6 Kacheln Laufweg
+* Spieler und Gegner werden zwischen zwei Simulationsschritten
+  interpoliert gezeichnet; das beseitigt Mikroruckler (Frames ohne
+  Bewegung gefolgt von doppelten Sprüngen), besonders auf Displays
+  mit 90/120 Hz
+* Die Pause friert die Restzeit im Akkumulator ein, statt sie zu
+  verwerfen; Pause und Fortsetzen lassen die Figuren nicht mehr
+  springen
+
 ### Geändert (Netzwerk-Design)
 
 * Neues visuelles Thema „digitales Netzwerk" im `LevelRenderer`:

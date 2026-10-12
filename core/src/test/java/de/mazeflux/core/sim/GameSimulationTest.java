@@ -72,6 +72,7 @@ class GameSimulationTest {
     @Test
     void playerDoesNotMoveWithoutInput() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         advanceSteps(simulation, 120);
         assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
         assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
@@ -80,6 +81,7 @@ class GameSimulationTest {
     @Test
     void playerMovesInRequestedDirection() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         advanceSteps(simulation, stepsForTiles(1));
         assertEquals(2f, simulation.player().x(), POSITION_TOLERANCE);
@@ -89,6 +91,7 @@ class GameSimulationTest {
     @Test
     void playerCannotMoveIntoWall() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.UP);
         advanceSteps(simulation, 120);
         assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
@@ -99,6 +102,7 @@ class GameSimulationTest {
     @Test
     void playerStopsAtWallAfterCorridor() {
         GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         advanceSteps(simulation, 600);
         assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
@@ -109,6 +113,7 @@ class GameSimulationTest {
     @Test
     void earlyDirectionWishIsBufferedAndAppliedAtIntersection() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         // Wish DOWN long before the intersection at (3,1) is reached.
         advanceSteps(simulation, 7);
@@ -125,6 +130,7 @@ class GameSimulationTest {
     @Test
     void blockedDirectionWishDoesNotInterruptMovement() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         advanceSteps(simulation, 7);
         // DOWN is blocked at (2,1) by the inner wall; the player must
@@ -140,6 +146,7 @@ class GameSimulationTest {
     @Test
     void reversalIsAppliedImmediatelyBetweenTileCenters() {
         GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         advanceSteps(simulation, 7);
         float positionBeforeReversal = simulation.player().x();
@@ -153,7 +160,9 @@ class GameSimulationTest {
     @Test
     void movementIsIdenticalForDifferentRenderFrameTimings() {
         GameSimulation steady = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(steady);
         GameSimulation jittery = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(jittery);
         steady.requestDirection(Direction.RIGHT);
         jittery.requestDirection(Direction.RIGHT);
 
@@ -177,6 +186,7 @@ class GameSimulationTest {
     @Test
     void advanceOnlyExecutesWholeFixedSteps() {
         GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         // Half a step must not move the player at all.
         simulation.advance(GameSimulation.STEP_SECONDS / 2f);
@@ -185,5 +195,38 @@ class GameSimulationTest {
         simulation.advance(GameSimulation.STEP_SECONDS / 2f);
         assertEquals(1f + PlayerActor.SPEED_TILES_PER_SECOND * GameSimulation.STEP_SECONDS,
                 simulation.player().x(), POSITION_TOLERANCE);
+    }
+
+    @Test
+    void renderPositionIsInterpolatedBetweenFixedSteps() {
+        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        simulation.advance(GameSimulation.STEP_SECONDS * 1.5f);
+
+        float stepDistance = PlayerActor.SPEED_TILES_PER_SECOND * GameSimulation.STEP_SECONDS;
+        PlayerActor player = simulation.player();
+        assertEquals(1f + stepDistance, player.x(), POSITION_TOLERANCE);
+        assertEquals(0.5f, simulation.interpolationAlpha(), 1e-3f);
+        assertEquals(1f, player.renderX(0f), POSITION_TOLERANCE);
+        assertEquals(1f + stepDistance / 2f,
+                player.renderX(simulation.interpolationAlpha()), 1e-3f);
+        assertEquals(player.x(), player.renderX(1f), POSITION_TOLERANCE);
+    }
+
+    @Test
+    void pauseFreezesInterpolatedRenderPosition() {
+        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
+        simulation.requestDirection(Direction.RIGHT);
+        simulation.advance(GameSimulation.STEP_SECONDS * 3.4f);
+        float before = simulation.player().renderX(simulation.interpolationAlpha());
+
+        simulation.pause();
+        simulation.advance(1f);
+        simulation.resume();
+
+        assertEquals(before, simulation.player().renderX(simulation.interpolationAlpha()),
+                POSITION_TOLERANCE);
     }
 }

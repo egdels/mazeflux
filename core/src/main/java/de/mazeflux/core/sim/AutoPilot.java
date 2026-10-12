@@ -268,9 +268,14 @@ public final class AutoPilot {
     /**
      * Feeds the next direction wish into the simulation. Call once
      * before every fixed simulation step; between tile centers the
-     * pilot keeps the current movement unchanged.
+     * pilot keeps the current movement unchanged. Does nothing outside
+     * of {@link GameState#RUNNING}, so the READY countdown does not
+     * influence the pilot's internal step counting.
      */
     public void steer(GameSimulation simulation) {
+        if (simulation.state() != GameState.RUNNING) {
+            return;
+        }
         if (stepsSinceReversal < Integer.MAX_VALUE / 2) {
             stepsSinceReversal++;
         }

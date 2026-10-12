@@ -32,6 +32,11 @@ import de.mazeflux.core.level.TileMap;
  * Session 5 adds per-level balancing via {@link DifficultySettings},
  * teleport travel for the player, an extra life at fixed score
  * thresholds and carrying score and lives over into the next level.
+ *
+ * Every level and every life after a lost one begins with a short
+ * {@link GameState#READY} countdown, so enemies spawning close to the
+ * player can no longer cost several lives in a row before the player
+ * is able to react.
  */
 public final class GameSimulation {
 
@@ -65,6 +70,9 @@ public final class GameSimulation {
     /** Player and enemy collide when their centers are closer than this. */
     public static final float COLLISION_DISTANCE = 0.5f;
 
+    /** Length of the READY countdown at level start and after a lost life. */
+    public static final float READY_SECONDS = 2f;
+
     /** Upper bound for a single frame delta to avoid huge catch-up bursts. */
     private static final float MAX_FRAME_SECONDS = 0.25f;
 
@@ -79,7 +87,9 @@ public final class GameSimulation {
     private PlayerActor player;
     private EnemyState globalMode = EnemyState.SCATTER;
     private float modeTimer;
-    private GameState state = GameState.RUNNING;
+    private GameState state = GameState.READY;
+    private GameState stateBeforePause;
+    private float readyTimer = READY_SECONDS;
     private int score;
     private int lives;
     private int nextExtraLifeScore;
@@ -197,28 +207,47 @@ public final class GameSimulation {
         return Collections.unmodifiableSet(remainingEnergyItems);
     }
 
+    /** @return remaining seconds of the READY countdown, or 0 outside of it */
+    public float readySecondsLeft() {
+        return state == GameState.READY ? Math.max(readyTimer, 0f) : 0f;
+    }
+
+    /**
+     * @return how far the render time has progressed into the next
+     *         fixed step (0..1), used to interpolate actor positions
+     *         between the last two simulation steps
+     */
+    public float interpolationAlpha() {
+        return accumulator / STEP_SECONDS;
+    }
+
     /**
      * Forwards a direction wish from the platform input to the player.
-     * Ignored unless the game is running.
+     * Accepted while running and during the READY countdown.
      */
     public void requestDirection(Direction direction) {
-        if (state == GameState.RUNNING) {
+        if (state.isActive()) {
             player.requestDirection(direction);
         }
     }
 
-    /** Halts the simulation. Only possible while running. */
+    /** Halts the simulation. Only possible while running or ready. */
     public void pause() {
-        if (state == GameState.RUNNING) {
+        if (state.isActive()) {
+            stateBeforePause = state;
             state = GameState.PAUSED;
         }
     }
 
-    /** Continues a paused simulation without any catch-up burst. */
+    /**
+     * Continues a paused simulation in the state it was paused in.
+     * The accumulator is kept frozen during the pause (it always holds
+     * less than one step), so there is neither a catch-up burst nor a
+     * jump of the interpolated positions.
+     */
     public void resume() {
         if (state == GameState.PAUSED) {
-            state = GameState.RUNNING;
-            accumulator = 0f;
+            state = stateBeforePause;
         }
     }
 
@@ -251,29 +280,42 @@ public final class GameSimulation {
             for (EnemyActor enemy : enemies) {
                 enemy.resetToStart(globalMode);
             }
+            state = GameState.READY;
+            readyTimer = READY_SECONDS;
         }
     }
 
     /**
      * Consumes the given render frame time and executes as many whole
      * fixed simulation steps as fit into it. Leftover time is carried
-     * over to the next call. While the game is not running, no time is
-     * accumulated at all.
+     * over to the next call. While the game is paused or finished, no
+     * time is accumulated at all.
      */
     public void advance(float deltaSeconds) {
-        if (state != GameState.RUNNING) {
-            accumulator = 0f;
+        if (!state.isActive()) {
             return;
         }
         accumulator += Math.min(deltaSeconds, MAX_FRAME_SECONDS);
-        while (accumulator >= STEP_SECONDS && state == GameState.RUNNING) {
+        while (accumulator >= STEP_SECONDS && state.isActive()) {
             step();
             accumulator -= STEP_SECONDS;
         }
     }
 
-    /** Executes exactly one fixed simulation step (no-op unless running). */
+    /**
+     * Executes exactly one fixed simulation step. During the READY
+     * countdown the step only advances the countdown; it is a no-op
+     * while paused or finished.
+     */
     public void step() {
+        if (state == GameState.READY) {
+            readyTimer -= STEP_SECONDS;
+            if (readyTimer <= 1e-4f) {
+                readyTimer = 0f;
+                state = GameState.RUNNING;
+            }
+            return;
+        }
         if (state != GameState.RUNNING) {
             return;
         }

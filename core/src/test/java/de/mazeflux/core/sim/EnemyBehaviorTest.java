@@ -206,6 +206,7 @@ class EnemyBehaviorTest {
     @Test
     void globalModeAlternatesBetweenScatterAndChase() {
         GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
+        ReadyPhase.skip(simulation);
         assertEquals(EnemyState.SCATTER, simulation.globalMode());
 
         advanceSteps(simulation, (int) (GameSimulation.SCATTER_SECONDS
@@ -234,6 +235,7 @@ class EnemyBehaviorTest {
                 "#___.___#",
                 "#########");
         GameSimulation simulation = new GameSimulation(level, 1L);
+        ReadyPhase.skip(simulation);
 
         assertEquals(4, simulation.enemies().size());
         assertEquals(EnemyType.HUNTER, simulation.enemies().get(0).type());
@@ -252,6 +254,7 @@ class EnemyBehaviorTest {
                 "#.#___#",
                 "#######");
         GameSimulation simulation = new GameSimulation(level, 1L);
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
 
         int i = 0;
@@ -260,7 +263,7 @@ class EnemyBehaviorTest {
         }
 
         assertEquals(GameSimulation.STARTING_LIVES - 1, simulation.lives());
-        assertEquals(GameState.RUNNING, simulation.state());
+        assertEquals(GameState.READY, simulation.state());
         assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
         EnemyActor enemy = simulation.enemies().get(0);
         assertEquals(enemy.start(), enemy.tile());
@@ -273,6 +276,7 @@ class EnemyBehaviorTest {
                 "#.Po_1#",
                 "#######");
         GameSimulation simulation = new GameSimulation(level, 1L);
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
 
         int i = 0;
@@ -299,7 +303,9 @@ class EnemyBehaviorTest {
                 "#___.___#",
                 "#########");
         GameSimulation first = new GameSimulation(level, 42L);
+        ReadyPhase.skip(first);
         GameSimulation second = new GameSimulation(level, 42L);
+        ReadyPhase.skip(second);
         first.requestDirection(Direction.RIGHT);
         second.requestDirection(Direction.RIGHT);
 

@@ -33,6 +33,7 @@ class TeleportAndScoringTest {
     @Test
     void playerTravelsThroughTeleportAndContinues() {
         GameSimulation simulation = new GameSimulation(parse(TELEPORT_LEVEL));
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         boolean teleported = false;
         for (int i = 0; i < 120 && !teleported; i++) {
@@ -59,6 +60,7 @@ class TeleportAndScoringTest {
         GameSimulation simulation = new GameSimulation(parse(TELEPORT_LEVEL),
                 0L, DifficultySettings.defaults(), GameSimulation.STARTING_LIVES,
                 GameSimulation.EXTRA_LIFE_POINTS - GameSimulation.COLLECTIBLE_POINTS);
+        ReadyPhase.skip(simulation);
         assertEquals(GameSimulation.STARTING_LIVES, simulation.lives());
         simulation.requestDirection(Direction.RIGHT);
         // The first collectible to the right crosses the threshold.
@@ -74,6 +76,7 @@ class TeleportAndScoringTest {
         GameSimulation simulation = new GameSimulation(parse(TELEPORT_LEVEL),
                 0L, DifficultySettings.defaults(), GameSimulation.MAX_LIVES,
                 GameSimulation.EXTRA_LIFE_POINTS - GameSimulation.COLLECTIBLE_POINTS);
+        ReadyPhase.skip(simulation);
         simulation.requestDirection(Direction.RIGHT);
         for (int i = 0; i < 30; i++) {
             simulation.step();
@@ -85,6 +88,7 @@ class TeleportAndScoringTest {
     void scoreAndLivesCarryOverIntoTheNextLevel() {
         GameSimulation simulation = new GameSimulation(parse(TELEPORT_LEVEL),
                 0L, DifficultySettings.forLevel(2), 2, 570);
+        ReadyPhase.skip(simulation);
         assertEquals(2, simulation.lives());
         assertEquals(570, simulation.score());
     }

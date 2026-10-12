@@ -55,10 +55,16 @@ Die Spiellogik hängt nicht von laufendem libGDX oder Android ab:
 
 ### Zustandsverwaltung
 
-Spielzustände (`GameState`: laufend, pausiert, Level geschafft,
-Game-over) werden zentral in der Simulation verwaltet. Pause hält die
-Simulation vollständig an; beim App-Fokusverlust pausiert das Spiel
-automatisch (`GameScreen.pause()`).
+Spielzustände (`GameState`: bereit, laufend, pausiert, Level
+geschafft, Game-over) werden zentral in der Simulation verwaltet. Pause
+hält die Simulation vollständig an; beim App-Fokusverlust pausiert das
+Spiel automatisch (`GameScreen.pause()`).
+
+Die Simulation läuft mit festem 60-Hz-Zeitschritt. Spieler und Gegner
+merken sich ihre Position vor dem letzten Schritt; der `LevelRenderer`
+interpoliert zwischen beiden Positionen mit
+`GameSimulation.interpolationAlpha()`, damit die Bewegung auch bei
+abweichender Bildwiederholrate (z. B. 90/120 Hz) gleichmäßig wirkt.
 
 ### Gegnerverhalten
 
