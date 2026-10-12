@@ -16,7 +16,7 @@ public class AndroidLauncher extends AndroidApplication {
     /**
      * Intent extra: when set to {@code true}, all levels are unlocked
      * for testing. Example:
-     * {@code adb shell am start -n de.mazeflux/.AndroidLauncher --ez unlockAllLevels true}
+     * {@code adb shell am start -n de.mazeflux/.android.AndroidLauncher --ez unlockAllLevels true}
      */
     static final String EXTRA_UNLOCK_ALL_LEVELS = "unlockAllLevels";
 
