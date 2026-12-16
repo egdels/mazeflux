@@ -324,7 +324,8 @@ public final class Hud {
         float size = 12f * u;
         float w = brush.measure(font, text, size);
         brush.text(font, text, right, y + 5f * u, size, Palette.TEXT, 1f, 1);
-        brush.draw(Art.Sprite.DISC, right - w - 12f * u, y + 5f * u, 9f * u, Palette.DOT, 1f);
+        brush.draw(Art.Sprite.SQUARE, right - w - 12f * u, y + 5f * u, 7f * u, 7f * u, 45f,
+                Palette.DOT, 1f);
         brush.text(font, "übrig", right, y - 12f * u, 8f * u, Palette.TEXT_DIM, 1f, 1);
     }
 

@@ -118,7 +118,7 @@ class GameSimulationTest {
         sim.requestDirection(Direction.RIGHT);
         skipReady(sim);
         // 0.65 tiles past the junction at x=5, already in the next tile.
-        while (sim.player().x() < 5.65f) {
+        while (sim.player().x() < 5.65f && sim.state() == GameState.RUNNING) {
             sim.step();
         }
         sim.requestDirection(Direction.UP);
@@ -399,8 +399,13 @@ class GameSimulationTest {
     @Test
     void nobodyCanHideFromTheChasersInThePocketsOfTheFirstMaze() throws Exception {
         Level level = asset(1);
-        // Tiles where a motionless player used to be safe forever.
-        int[][] pockets = {{7, 23}, {1, 25}, {13, 25}, {2, 19}};
+        // Corners and side pockets far from the pen, where a motionless
+        // player must still be found.
+        int[][] pockets = {{1, 25}, {13, 25}, {5, 21}, {1, 17}};
+        for (int[] pocket : pockets) {
+            assertTrue(level.tileMap().isWalkable(pocket[0], pocket[1]),
+                    "not open: " + pocket[0] + "," + pocket[1]);
+        }
         for (int[] pocket : pockets) {
             GameSimulation sim = new GameSimulation(level, 1L, DifficultySettings.forLevel(1),
                     9, 0);
@@ -723,14 +728,19 @@ class GameSimulationTest {
     }
 
     /** A winding corridor of corners only; the chaser starts far behind. */
+    /**
+     * A winding way of plain corners. It is mostly empty floor: with fewer
+     * than {@link GameSimulation#HUNTING_DOTS} dots the endgame sweep would
+     * eat the whole way at the first dot and end the level.
+     */
     private static final String CORNERS = String.join("\n",
             "#########",
-            "#P....###",
-            "#####.###",
-            "#####.###",
-            "#####...#",
-            "#######.#",
-            "#1......#",
+            "#P____###",
+            "#####_###",
+            "#####_###",
+            "#####___#",
+            "#######_#",
+            "#1._____#",
             "#########");
 
     @Test
@@ -758,9 +768,10 @@ class GameSimulationTest {
         GameSimulation sim = sim(CORNERS, 3);
         sim.requestDirection(Direction.RIGHT);
         skipReady(sim);
-        while (sim.player().x() < 4f) {
+        while (sim.player().x() < 4f && sim.state() == GameState.RUNNING) {
             sim.step();
         }
+        assertEquals(GameState.RUNNING, sim.state());
         sim.requestDirection(Direction.UP);
         run(sim, 0.4f);
         assertEquals(Direction.DOWN, sim.player().direction());
@@ -823,7 +834,7 @@ class GameSimulationTest {
     }
 
     @Test
-    void inTheEndgameDotsNextToTheWayArePickedUpForFlatPoints() {
+    void inTheEndgameDotsNextToTheWayArePickedUpForFlatPoints() throws Exception {
         String text = String.join("\n",
                 "#########",
                 "#P__.__.#",
@@ -833,6 +844,8 @@ class GameSimulationTest {
                 "#1______#",
                 "#########");
         GameSimulation sim = sim(text, 3);
+        // A tiny maze: switch the endgame rules on by hand.
+        set(sim, "endgameRules", true);
         List<Integer> points = new ArrayList<>();
         sim.setEventListener(new GameEventListener() {
             @Override
@@ -842,7 +855,7 @@ class GameSimulationTest {
         });
         sim.requestDirection(Direction.RIGHT);
         skipReady(sim);
-        while (sim.player().x() < 3.2f) {
+        while (sim.player().x() < 3.2f && sim.state() == GameState.RUNNING) {
             sim.step();
         }
         // The dot below the junction at x=3 went with passing it.
@@ -852,6 +865,34 @@ class GameSimulationTest {
         assertFalse(sim.dots().contains(new GridPosition(4, 1)));
         assertEquals(List.of(GameSimulation.ENDGAME_DOT_POINTS,
                 GameSimulation.ENDGAME_DOT_POINTS), points);
+    }
+
+    @Test
+    void crossingSideCorridorsAtFullSpeedSweepsThemClean() throws Exception {
+        // Five side corridors below the way, two dots deep each; Flux runs
+        // straight across all junctions without stopping.
+        String text = String.join("\n",
+                "#############",
+                "#P__________#",
+                "#_#.#.#.#.#.#",
+                "#_#.#.#.#.#.#",
+                "#_#_#_#_#_#_#",
+                "#___________#",
+                "#######_#####",
+                "#1__________#",
+                "#############");
+        GameSimulation sim = sim(text, 3);
+        // A tiny maze: switch the endgame rules on by hand.
+        set(sim, "endgameRules", true);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        while (sim.player().x() < 10.5f && sim.state() == GameState.RUNNING) {
+            sim.step();
+        }
+        for (int x = 3; x <= 9; x += 2) {
+            assertFalse(sim.dots().contains(new GridPosition(x, 2)), "dot left at " + x + ",2");
+            assertFalse(sim.dots().contains(new GridPosition(x, 3)), "dot left at " + x + ",3");
+        }
     }
 
     @Test

@@ -144,6 +144,9 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
   * Mit einem Punkt frisst er auch die folgenden Punkte desselben
     Gangstücks (auch um Ecken) bis zur nächsten Kreuzung, deren Punkt
     noch dazugehört; Tunnel unterbrechen das.
+  * Diese drei Endspurt-Hilfen gelten nur in Labyrinthen mit mehr als
+    40 Punkten (alle mitgelieferten Labyrinthe); ein winziges Labyrinth
+    wäre sonst mit dem ersten Punkt leergefegt.
 * **Wellen:** Die Jäger wechseln zwischen Scatter (jeder zieht sich in
   seine Ecke zurück) und Chase (Jagd). Es gibt vier Wellen aus Scatter
   und Chase; danach jagen sie dauerhaft. Die Wellenuhr steht still,

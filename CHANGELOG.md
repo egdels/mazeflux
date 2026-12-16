@@ -59,6 +59,37 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   unsichtbar mit fester Frame-Zeit, optional mit Computerspieler
   (`AutoPlayer`), und speichert Bildschirmfotos
 
+### Geändert (dritte Prüfrunde)
+
+* Eigener Look: Punkte sind Rauten, Energiekugeln limettengrün oder
+  magenta (nie blaue Wände mit gelben Kugeln), fressbare Jäger dunkel
+  mit leuchtendem Rand; Flux bleibt rund und futtert mit den Backen
+* Hauptmenü: die Jäger kreisen um Flux, darunter der Rekord; neue
+  bebilderte Spielanleitung direkt im Hauptmenü
+* Flow-Anzeige heißt überall „Flow ×N“, die Zeit bis zum Abbruch läuft
+  als Perlen-Uhr um Flux ab; größere Figuren und Endspurt-Pfeil
+* Karten: Level-Ende mit „Edelsteine x/y“ und „Weiter: Level N“;
+  „Nochmal ab Level N“ startet mit 0 Punkten, „Level neu starten“
+  behält die aktuellen Leben; Karten und Menüs ohne Knöpfe passen sich
+  kleinen und querliegenden Bildschirmen an
+* Ab Level 11 wiederholte Labyrinthe in anderen Farben
+* Einstellung „Bildschirm wackeln“; Vibration nur bei vorhandenem Motor
+* Die Level-Ende-Karte wartet, solange die Mitteilungsleiste offen ist
+* Endspurt: ein gefressener Punkt nimmt den Rest seines Gangs mit, der
+  Magnet erwischt Seitengänge zuverlässig (nur in Labyrinthen mit mehr
+  als 40 Punkten)
+* Labyrinthe neu erzeugt, Energiekugeln weiter vom Start und je
+  Labyrinth anders verteilt; Jäger mindestens 4,5 s fressbar und
+  höchstens 2,6 Kacheln/s schnell
+* Jagd-Tempo: Normaltempo + 0,15, höchstens 98 % des Spielertempos;
+  Funkels Ansturm in den ersten Leveln sanfter
+* Tunnel halten die Flow-Zeit an; Edelstein liegt hinter einer
+  Abzweigung
+* Ab Level 11 gespiegelte Labyrinthe und schärfere Jäger, ab Level 21
+  nur noch zwei Energiekugeln
+* Balance-Test spielt die Level wie im Spiel und erkennt
+  Schwierigkeitssprünge
+
 ### Geändert (zweite Prüfrunde)
 
 * Spiel: ein neuer Jäger pro Level (Level 1 zwei, Level 2 drei, ab

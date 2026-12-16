@@ -142,6 +142,12 @@ public final class GameSimulation {
     private final Set<GridPosition> dots;
     private final Set<GridPosition> orbs;
     private final int totalDots;
+    /**
+     * Whether the endgame rules (magnet, corridor sweep, flat points) can
+     * start: only in full-sized mazes, more than twice
+     * {@link #HUNTING_DOTS} dots; a tiny maze would be swept at once.
+     */
+    private boolean endgameRules;
     private final boolean[][] tunnel;
     private final Set<GridPosition> pen = new HashSet<>();
     private final GridPosition penCenter;
@@ -211,6 +217,7 @@ public final class GameSimulation {
         this.dots = new HashSet<>(level.collectibles());
         this.orbs = new HashSet<>(level.energyItems());
         this.totalDots = dots.size();
+        this.endgameRules = totalDots > 2 * HUNTING_DOTS;
         this.lives = lives;
         this.score = score;
         this.nextExtraLife = (score / EXTRA_LIFE_EVERY + 1) * EXTRA_LIFE_EVERY;
@@ -257,6 +264,7 @@ public final class GameSimulation {
         dots = new HashSet<>(other.dots);
         orbs = new HashSet<>(other.orbs);
         totalDots = other.totalDots;
+        endgameRules = other.endgameRules;
         tunnel = other.tunnel;
         teleportTo = other.teleportTo;
         pen.addAll(other.pen);
@@ -601,7 +609,7 @@ public final class GameSimulation {
 
     /** @return whether few dots are left, so the endgame rules apply */
     private boolean isEndgame() {
-        return !dots.isEmpty() && dots.size() <= HUNTING_DOTS;
+        return endgameRules && !dots.isEmpty() && dots.size() <= HUNTING_DOTS;
     }
 
     /**
