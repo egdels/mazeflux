@@ -43,6 +43,8 @@ public final class Enemy {
     /** Seconds left of the drifter's wind-up before the charge speeds up. */
     float windUp;
     boolean reverseRequested;
+    /** True while the DART heads for a junction ahead of the player rather than the player itself. */
+    boolean cuttingOff;
 
     Enemy(EnemyType type, int index, GridPosition start) {
         this.type = type;
@@ -65,6 +67,7 @@ public final class Enemy {
         copy.charging = charging;
         copy.windUp = windUp;
         copy.reverseRequested = reverseRequested;
+        copy.cuttingOff = cuttingOff;
         return copy;
     }
 
@@ -82,6 +85,7 @@ public final class Enemy {
         charging = false;
         windUp = 0f;
         reverseRequested = false;
+        cuttingOff = false;
     }
 
     /** Ends a charge, e.g. when the chaser gets scared or eaten. */
@@ -160,6 +164,15 @@ public final class Enemy {
      */
     public boolean isWindingUp() {
         return charging && windUp > 0f;
+    }
+
+    /**
+     * @return whether the {@link EnemyType#DART} is heading for a junction
+     *         ahead of the player to cut it off (rather than straight at
+     *         it), meant for a visible tell
+     */
+    public boolean isCuttingOff() {
+        return cuttingOff && mode == Mode.ACTIVE && !isScared();
     }
 
     /**

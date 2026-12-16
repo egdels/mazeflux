@@ -12,11 +12,17 @@ import de.mazeflux.core.level.TileType;
  *
  * The controls are built to forgive imprecise touches:
  * <ul>
+ * <li>Corners turn by themselves: in a tile where the way ahead is
+ * closed and exactly one side is open, the figure takes that side
+ * without a swipe and without stopping.</li>
  * <li>A wish is kept for {@link #WISH_SECONDS}, so a swipe made well
- * before a junction still turns there. It is meant for the next
- * junction only: once the figure passes the center of a junction where
- * the wish could not be taken, the wish is dropped, so a stale swipe
- * never turns two junctions later.</li>
+ * before a junction still turns there. It is meant for the next real
+ * junction (three or more exits) only: once the figure passes the
+ * center of a junction where the wish could not be taken, the wish is
+ * dropped, so a stale swipe never turns two junctions later. Plain
+ * corridor tiles keep the wish; a corner drops a wish for its closed
+ * side, which would otherwise turn the figure back right after the
+ * corner.</li>
  * <li>A turn is taken anywhere within the tile of the junction, before
  * or after its center. The figure then cuts the corner: it moves in the
  * new direction and slides back onto the corridor's center line at the
@@ -43,8 +49,6 @@ public final class Player {
     private boolean moving;
     private Direction wish;
     private float wishAge;
-    /** The teleport tile the player arrived on, so it does not jump straight back. */
-    private GridPosition arrivedOn;
     /** Center line across the direction of travel the figure slides onto after a turn, NaN if none. */
     private float lane = Float.NaN;
     /** Whether the slide onto {@link #lane} belongs to a late turn and runs at double speed. */
@@ -71,7 +75,6 @@ public final class Player {
         copy.moving = moving;
         copy.wish = wish;
         copy.wishAge = wishAge;
-        copy.arrivedOn = arrivedOn;
         copy.lane = lane;
         copy.lateTurn = lateTurn;
         copy.lastCenter = lastCenter;
@@ -88,7 +91,6 @@ public final class Player {
         moving = false;
         wish = null;
         wishAge = 0f;
-        arrivedOn = null;
         clearTurnState();
     }
 
@@ -166,6 +168,7 @@ public final class Player {
         if (wish != null && wishAge > WISH_SECONDS) {
             wish = null;
         }
+        turnCorner(map);
         moving = false;
         if (direction == null) {
             return;
@@ -226,19 +229,65 @@ public final class Player {
                 : new GridPosition(tileX, crossed);
         lastCenter = centerTile;
         sinceCenter = Math.abs(after - crossed);
-        if (wish != null && !isOpen(map, centerTile, wish) && hasSideExit(map, centerTile)) {
+        if (wish != null && !isOpen(map, centerTile, wish) && exits(map, centerTile) >= 3) {
             // The wish was meant for this junction and could not be taken here.
             wish = null;
         }
     }
 
-    private boolean hasSideExit(TileMap map, GridPosition tile) {
-        for (Direction side : Direction.values()) {
-            if (side.isHorizontal() != direction.isHorizontal() && isOpen(map, tile, side)) {
-                return true;
+    private static int exits(TileMap map, GridPosition tile) {
+        int count = 0;
+        for (Direction towards : Direction.values()) {
+            if (isOpen(map, tile, towards)) {
+                count++;
             }
         }
-        return false;
+        return count;
+    }
+
+    /** @return the tile the figure is in, measured on the line it slides onto after a turn */
+    private GridPosition currentTile() {
+        boolean horizontal = direction.isHorizontal();
+        float along = horizontal ? x : y;
+        int crossTile = Math.round(Float.isNaN(lane) ? (horizontal ? y : x) : lane);
+        int alongTile = Math.round(along);
+        return horizontal ? new GridPosition(alongTile, crossTile)
+                : new GridPosition(crossTile, alongTile);
+    }
+
+    /**
+     * Takes a corner by itself: in a tile whose way ahead is closed and
+     * which has exactly one side exit, the figure turns into it like a
+     * swipe would (cutting the corner), without stopping. A pending wish
+     * survives the corner unless it points at the corner's closed side.
+     */
+    private void turnCorner(TileMap map) {
+        if (direction == null) {
+            return;
+        }
+        GridPosition here = currentTile();
+        if (isOpen(map, here, direction)) {
+            return;
+        }
+        Direction exit = null;
+        for (Direction side : Direction.values()) {
+            if (side.isHorizontal() == direction.isHorizontal() || !isOpen(map, here, side)) {
+                continue;
+            }
+            if (exit != null) {
+                return;  // A T-junction facing a wall: the player decides.
+            }
+            exit = side;
+        }
+        if (exit == null) {
+            return;
+        }
+        Direction pending = wish;
+        wish = exit;
+        turn(here, false);
+        if (pending != null && pending != exit && pending != exit.opposite()) {
+            wish = pending;
+        }
     }
 
     private static boolean isOpen(TileMap map, GridPosition tile, Direction towards) {
@@ -266,13 +315,9 @@ public final class Player {
             }
             return;
         }
-        boolean horizontal = direction.isHorizontal();
-        float along = horizontal ? x : y;
-        int crossTile = Math.round(Float.isNaN(lane) ? (horizontal ? y : x) : lane);
-        int alongTile = Math.round(along);
-        GridPosition here = horizontal ? new GridPosition(alongTile, crossTile)
-                : new GridPosition(crossTile, alongTile);
-        float hereOffset = Math.abs(along - alongTile);
+        float along = direction.isHorizontal() ? x : y;
+        GridPosition here = currentTile();
+        float hereOffset = Math.abs(along - Math.round(along));
         boolean hereOpen = isOpen(map, here, wish);
         boolean lateOpen = lastCenter != null && sinceCenter <= LATE_TURN_TILES
                 && !lastCenter.equals(here) && isOpen(map, lastCenter, wish);
@@ -297,10 +342,10 @@ public final class Player {
     private void teleportIfArrived(TileMap map, Map<GridPosition, GridPosition> teleports,
                                    int sign, int center) {
         GridPosition tile = tile();
-        if (arrivedOn != null && !arrivedOn.equals(tile)) {
-            arrivedOn = null;
-        }
-        if (map.tileAt(tile.x(), tile.y()) != TileType.TELEPORT || tile.equals(arrivedOn)) {
+        // Only a figure heading off the border goes through; one that just
+        // arrived walks away from it, and turning back takes it through again.
+        if (map.tileAt(tile.x(), tile.y()) != TileType.TELEPORT
+                || map.isWalkable(tile.x() + direction.dx(), tile.y() + direction.dy())) {
             return;
         }
         float along = direction.isHorizontal() ? x : y;
@@ -315,7 +360,6 @@ public final class Player {
         y = target.y();
         previousX = x;
         previousY = y;
-        arrivedOn = target;
         clearTurnState();
     }
 

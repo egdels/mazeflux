@@ -7,6 +7,8 @@ package de.mazeflux.core.save;
 public final class ProgressRepository {
 
     static final String KEY_UNLOCKED = "unlockedLevel";
+    static final String KEY_CLEARED = "clearedLevels";
+    static final String KEY_BEST_PREFIX = "levelBest";
 
     private final KeyValueStore store;
     private final int levelCount;
@@ -48,5 +50,39 @@ public final class ProgressRepository {
             store.putInt(KEY_UNLOCKED, clamped);
             store.flush();
         }
+    }
+
+    /**
+     * Records a cleared maze: marks it, unlocks the next one and keeps
+     * the best points scored in it.
+     *
+     * @param level  maze number 1..levelCount
+     * @param points points scored within this level
+     */
+    public void levelCleared(int level, int points) {
+        int clamped = Math.max(1, Math.min(levelCount, level));
+        int mask = store.getInt(KEY_CLEARED, 0) | (1 << (clamped - 1));
+        store.putInt(KEY_CLEARED, mask);
+        if (points > bestPoints(clamped)) {
+            store.putInt(KEY_BEST_PREFIX + clamped, points);
+        }
+        int next = Math.min(levelCount, clamped + 1);
+        if (next > unlockedLevel()) {
+            store.putInt(KEY_UNLOCKED, next);
+        }
+        store.flush();
+    }
+
+    /** @return whether the given maze (1..levelCount) was ever cleared */
+    public boolean isCleared(int level) {
+        if (level < 1 || level > levelCount) {
+            return false;
+        }
+        return (store.getInt(KEY_CLEARED, 0) & (1 << (level - 1))) != 0;
+    }
+
+    /** @return the best points scored within the given maze, 0 if none */
+    public int bestPoints(int level) {
+        return Math.max(0, store.getInt(KEY_BEST_PREFIX + level, 0));
     }
 }

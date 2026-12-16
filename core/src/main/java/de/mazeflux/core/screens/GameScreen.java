@@ -22,6 +22,7 @@ import de.mazeflux.core.level.LevelParser;
 import de.mazeflux.core.render.Art;
 import de.mazeflux.core.render.Brush;
 import de.mazeflux.core.render.Effects;
+import de.mazeflux.core.render.Figures;
 import de.mazeflux.core.render.Hud;
 import de.mazeflux.core.render.Palette;
 import de.mazeflux.core.render.SafeInsets;
@@ -52,6 +53,8 @@ public final class GameScreen extends ScreenAdapter {
     static final float RESUME_SECONDS = 1.2f;
     /** Freeze when the player is caught, so the hit registers. */
     static final float HIT_STOP_SECONDS = 0.08f;
+    /** The level-clear card can be tapped away after this long. */
+    static final float CLEAR_TAP_SECONDS = 1.0f;
 
     /** What the back key does in a given state. */
     enum BackAction {
@@ -71,6 +74,7 @@ public final class GameScreen extends ScreenAdapter {
     private Hud hud;
     private Hud.Layout layout;
     private Hud.Card card;
+    private int cardKey;
     private Hud.Button pressedButton;
     private float time;
     private boolean scoreSubmitted;
@@ -85,6 +89,7 @@ public final class GameScreen extends ScreenAdapter {
 
     /** Statistics of the current level for the level-clear card. */
     private int levelStartScore;
+    private int levelStartLives;
     private int bestFlow;
     private int gemsShown;
     private int gemsEaten;
@@ -125,7 +130,13 @@ public final class GameScreen extends ScreenAdapter {
 
     private void onTap(float x, float y) {
         float height = Gdx.graphics.getHeight();
-        if (layout != null && layout.pauseButton.contains(x, height - y)) {
+        if (simulation.state() == GameState.LEVEL_CLEAR
+                && simulation.stateTime() >= CLEAR_TAP_SECONDS) {
+            nextLevel();
+            return;
+        }
+        if (layout != null && Hud.showPause(simulation.state())
+                && layout.pauseButton.contains(x, height - y)) {
             if (simulation.state() == GameState.PAUSED) {
                 startResume();
             } else if (simulation.state().isActive()) {
@@ -139,6 +150,9 @@ public final class GameScreen extends ScreenAdapter {
             startResume();
         } else if (simulation.state().isActive()) {
             simulation.pause();
+        } else if (simulation.state() == GameState.LEVEL_CLEAR
+                && simulation.stateTime() >= CLEAR_TAP_SECONDS) {
+            nextLevel();
         } else if (card != null && !card.buttons().isEmpty()) {
             for (Hud.Button button : card.buttons()) {
                 if (button.primary) {
@@ -166,8 +180,19 @@ public final class GameScreen extends ScreenAdapter {
                 game.showMenu();
                 break;
             case RETRY:
+                // A continue: the level again with fresh lives and the points
+                // the level began with; it counts as a new run for the list.
                 bestAtStart = Math.max(bestAtStart, simulation.score());
-                startLevel(levelNumber, GameSimulation.STARTING_LIVES, 0);
+                startLevel(levelNumber, GameSimulation.STARTING_LIVES, levelStartScore);
+                scoreSubmitted = false;
+                newBest = false;
+                break;
+            case RESTART_LEVEL:
+                // Same level from its start, with the lives and score it began with.
+                startLevel(levelNumber, levelStartLives, levelStartScore);
+                break;
+            case TOGGLE_SOUND:
+                game.settings().toggleSound();
                 break;
             case NEW_GAME:
                 bestAtStart = Math.max(bestAtStart, simulation.score());
@@ -216,10 +241,15 @@ public final class GameScreen extends ScreenAdapter {
         hitStop = 0f;
         confettiLeft = 0f;
         levelStartScore = score;
+        levelStartLives = lives;
         bestFlow = 0;
         gemsShown = 0;
         gemsEaten = 0;
         game.sounds().play(SoundEffect.READY, 1f, 0.8f);
+    }
+
+    private void nextLevel() {
+        startLevel(levelNumber + 1, simulation.lives(), simulation.score());
     }
 
     private void onBack() {
@@ -254,6 +284,8 @@ public final class GameScreen extends ScreenAdapter {
 
     @Override
     public void render(float delta) {
+        // A long frame (level start, app switch) must not skip countdowns.
+        delta = Math.min(delta, 0.1f);
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
         if (width <= 0f || height <= 0f) {
@@ -283,7 +315,7 @@ public final class GameScreen extends ScreenAdapter {
         }
         if (simulation.state() == GameState.LEVEL_CLEAR
                 && simulation.stateTime() >= CLEAR_SECONDS) {
-            startLevel(levelNumber + 1, simulation.lives(), simulation.score());
+            nextLevel();
         }
         spawnContinuousEffects(delta);
 
@@ -292,6 +324,13 @@ public final class GameScreen extends ScreenAdapter {
         layout = hud.layout(width, height, insets);
         world.layout(level.tileMap(), layout.play.x, layout.play.y, layout.play.width,
                 layout.play.height);
+        // Spread spare height: keep room for the footer, centre the maze above it.
+        float reserve = layout.side ? 0f : 80f * layout.unit;
+        float spare = world.mazeBottom() - layout.play.y - reserve;
+        if (spare > 0f) {
+            world.layout(level.tileMap(), layout.play.x, layout.play.y, layout.play.width,
+                    layout.play.height - spare / 2f);
+        }
         hud.placeFooter(world.mazeBottom(), insets.bottom);
         batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
         BitmapFont font = UiFont.shared();
@@ -311,50 +350,97 @@ public final class GameScreen extends ScreenAdapter {
     /** The card for the current state, or none. */
     private void drawCard(BitmapFont font) {
         Color tint = Palette.wall(simulation.difficulty().level());
-        card = null;
-        switch (simulation.state()) {
+        GameState state = simulation.state();
+        switch (state) {
             case PAUSED:
                 hud.dim(0.75f);
                 if (resumeLeft > 0f) {
+                    card = null;
+                    cardKey = 0;
                     drawCountdown(font, tint);
                     return;
                 }
-                card = new Hud.Card().title("Pause", Palette.TEXT)
-                        .line("Wischen lenkt, die Richtung wird gemerkt.", Palette.TEXT_DIM)
-                        .button("Weiter", Hud.Action.RESUME, true)
-                        .button("Hauptmenü", Hud.Action.MENU, false);
                 break;
-            case LEVEL_CLEAR: {
-                int points = simulation.score() - levelStartScore;
-                card = new Hud.Card().title("Geschafft!", Palette.ACCENT).high()
-                        .line("+" + points + " Punkte", Palette.TEXT)
-                        .line("Bester Flow ×" + (bestFlow + 1), Palette.PLAYER)
-                        .line("Edelsteine " + gemsEaten + " von " + gemsShown,
-                                Palette.TEXT_DIM);
+            case LEVEL_CLEAR:
+                hud.dim(0.5f);
                 break;
-            }
-            case GAME_OVER: {
+            case GAME_OVER:
                 hud.dim(0.7f);
-                card = new Hud.Card().title("Spiel vorbei", Palette.TEXT)
-                        .line(simulation.score() + " Punkte", Palette.ACCENT);
-                if (newBest) {
-                    card.line("Neuer Rekord!", Palette.PLAYER);
-                }
-                card.line("Erreicht: Level " + levelNumber, Palette.TEXT_DIM);
-                if (acceptsContinue(GameState.GAME_OVER, simulation.stateTime())) {
-                    card.button(levelNumber > 1 ? "Nochmal Level " + levelNumber : "Nochmal",
-                            Hud.Action.RETRY, true);
-                    if (levelNumber > 1) {
-                        card.button("Neues Spiel ab Level 1", Hud.Action.NEW_GAME, false);
-                    }
-                    card.button("Hauptmenü", Hud.Action.MENU, false);
-                }
                 break;
-            }
             default:
+                card = null;
+                cardKey = 0;
                 return;
         }
+        // The card is rebuilt only when its content changes, so its buttons
+        // keep their identity between finger-down and finger-up.
+        int key = cardKey(state);
+        if (card == null || key != cardKey) {
+            card = buildCard(state);
+            cardKey = key;
+        }
         hud.card(card, font, tint, time, pressedButton);
+    }
+
+    /** @return a value that changes whenever the card for this state must change */
+    private int cardKey(GameState state) {
+        int key = state.ordinal() + 1;
+        key = key * 31 + (game.settings().soundEnabled() ? 1 : 0);
+        key = key * 31 + (simulation.stateTime() >= CLEAR_TAP_SECONDS ? 1 : 0);
+        key = key * 31 + (acceptsContinue(state, simulation.stateTime()) ? 1 : 0);
+        key = key * 31 + (newBest ? 1 : 0);
+        key = key * 31 + levelNumber;
+        return key;
+    }
+
+    private Hud.Card buildCard(GameState state) {
+        Hud.Card built;
+        switch (state) {
+            case PAUSED:
+                return new Hud.Card().title("Pause", Palette.TEXT)
+                        .button("Weiter", Hud.Action.RESUME, true)
+                        .button(game.settings().soundEnabled() ? "Ton: an" : "Ton: aus",
+                                Hud.Action.TOGGLE_SOUND, false)
+                        .button("Level neu starten", Hud.Action.RESTART_LEVEL, false)
+                        .button("Hauptmenü", Hud.Action.MENU, false);
+            case LEVEL_CLEAR: {
+                int points = simulation.score() - levelStartScore;
+                built = new Hud.Card().title("Geschafft!", Palette.ACCENT).high()
+                        .figure(Figures.Mood.HAPPY)
+                        .big("+" + points, Palette.TEXT)
+                        .line("Höchster Multiplikator \u00d7" + (bestFlow + 1), Palette.PLAYER);
+                if (gemsShown > 0) {
+                    built.gems(gemsEaten, gemsShown);
+                }
+                if (simulation.stateTime() >= CLEAR_TAP_SECONDS) {
+                    built.hint("Tippen zum Weiterspielen");
+                }
+                return built;
+            }
+            default: {
+                built = new Hud.Card().title("Spiel vorbei", Palette.TEXT)
+                        .figure(Figures.Mood.HURT)
+                        .big(String.valueOf(simulation.score()), Palette.ACCENT);
+                if (newBest) {
+                    built.line("Neuer Rekord!", Palette.PLAYER);
+                } else {
+                    built.line("Rekord: " + Math.max(bestAtStart, simulation.score()),
+                            Palette.TEXT_DIM);
+                }
+                built.line("Erreicht: Level " + levelNumber, Palette.TEXT_DIM);
+                if (acceptsContinue(GameState.GAME_OVER, simulation.stateTime())) {
+                    if (levelNumber > 1) {
+                        built.button("Weiter ab Level " + levelNumber, Hud.Action.RETRY, true);
+                        built.line("mit den Punkten vom Levelstart", Palette.TEXT_DIM);
+                        built.button("Neues Spiel ab Level 1", Hud.Action.NEW_GAME, false);
+                    } else {
+                        built.button("Nochmal", Hud.Action.RETRY, true);
+                    }
+                    built.button("Hauptmenü", Hud.Action.MENU, false);
+                }
+                return built;
+            }
+        }
     }
 
     private void drawCountdown(BitmapFont font, Color tint) {
@@ -420,10 +506,14 @@ public final class GameScreen extends ScreenAdapter {
 
     /** The window lost focus (notification shade, dialog): stop the game. */
     public void focusLost() {
-        if (simulation != null && simulation.state().isActive()) {
-            simulation.pause();
-            resumeLeft = 0f;
+        if (simulation == null) {
+            return;
         }
+        if (simulation.state().isActive()) {
+            simulation.pause();
+        }
+        // Also stops a running resume countdown behind the shade.
+        resumeLeft = 0f;
     }
 
     @Override
@@ -474,6 +564,16 @@ public final class GameScreen extends ScreenAdapter {
         }
 
         @Override
+        public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
+            if (pointer == pointerDown) {
+                pointerDown = -1;
+                pressedButton = null;
+                return true;
+            }
+            return false;
+        }
+
+        @Override
         public boolean touchUp(int screenX, int screenY, int pointer, int button) {
             if (pointer != pointerDown) {
                 return false;
@@ -482,7 +582,7 @@ public final class GameScreen extends ScreenAdapter {
             Hud.Button hit = at(screenX, screenY);
             Hud.Button was = pressedButton;
             pressedButton = null;
-            if (hit != null && hit == was) {
+            if (hit != null && was != null && hit.action == was.action) {
                 game.sounds().play(SoundEffect.MENU);
                 perform(hit.action);
             }
@@ -502,7 +602,12 @@ public final class GameScreen extends ScreenAdapter {
                 return true;
             }
             // The Android back gesture arrives on the UI thread.
-            Gdx.app.postRunnable(GameScreen.this::onBack);
+            Gdx.app.postRunnable(() -> {
+                // The screen may have been left before the runnable runs.
+                if (game.getScreen() == GameScreen.this) {
+                    onBack();
+                }
+            });
             return true;
         }
     }
@@ -526,8 +631,7 @@ public final class GameScreen extends ScreenAdapter {
         public void onFlowLevelChanged(int flowLevel) {
             if (flowLevel > flow) {
                 game.sounds().play(SoundEffect.FLOW_UP, 1f + 0.12f * flowLevel, 0.7f);
-                effects.popup(simulation.player().x(), simulation.player().y() - 0.6f,
-                        "Flow ×" + (flowLevel + 1), Palette.PLAYER, 0.9f);
+                hud.flowUp(time);
             }
             flow = flowLevel;
             bestFlow = Math.max(bestFlow, flowLevel);
@@ -536,7 +640,8 @@ public final class GameScreen extends ScreenAdapter {
         @Override
         public void onFlowBroken(int previousLevel) {
             hud.flowBroken(time);
-            game.sounds().play(SoundEffect.FLOW_UP, 0.55f, 0.45f);
+            // The flow fades one level at a time: each step a lower tone.
+            game.sounds().play(SoundEffect.FLOW_UP, 0.45f + 0.08f * previousLevel, 0.35f);
             flow = 0;
         }
 
@@ -602,8 +707,8 @@ public final class GameScreen extends ScreenAdapter {
             confettiLeft = 1.4f;
             game.sounds().play(SoundEffect.LEVEL_CLEAR);
             game.haptics().perform(HapticEffect.SUCCESS);
-            game.progress().unlockLevel(Math.min(mazeOf(levelNumber) + 1,
-                    MazeFluxGame.LEVEL_COUNT));
+            game.progress().levelCleared(mazeOf(levelNumber),
+                    simulation.score() - levelStartScore);
             flow = 0;
         }
 

@@ -5,9 +5,9 @@ package de.mazeflux.core.sim;
  * shorter scared time and quicker releases from the pen; the player's
  * own speed stays the same, so the controls never feel different.
  *
- * <p>The ten mazes repeat from level 11 on. The second loop always has
- * all four chasers and keeps getting a little harder until level
- * {@link #LAST_SCALED_LEVEL}; from there on the values stay the same.
+ * <p>The ten mazes repeat from level 11 on. The second loop keeps
+ * getting a little harder until level {@link #LAST_SCALED_LEVEL}; from
+ * there on the values stay the same.
  */
 public final class DifficultySettings {
 
@@ -15,10 +15,12 @@ public final class DifficultySettings {
     public static final float PLAYER_SPEED = 5.0f;
     /** From this level on the values no longer change. */
     public static final int LAST_SCALED_LEVEL = 16;
-    /** First level of the second loop through the mazes, always with four chasers. */
-    public static final int FULL_ROSTER_LEVEL = 11;
-
-    private static final EnemyType[] FIRST_LEVEL_ROSTER = {EnemyType.BRUTE, EnemyType.DRIFTER};
+    /** The chasers of levels 1, 2 and 3 and later: one new chaser per level. */
+    private static final EnemyType[][] ROSTERS = {
+        {EnemyType.BRUTE, EnemyType.DRIFTER},
+        {EnemyType.BRUTE, EnemyType.DART, EnemyType.DRIFTER},
+        {EnemyType.BRUTE, EnemyType.DART, EnemyType.PINCER, EnemyType.DRIFTER},
+    };
 
     private final int level;
     private final float enemySpeed;
@@ -87,23 +89,16 @@ public final class DifficultySettings {
 
     /**
      * The chasers of this level, in the order of the maze's start
-     * numbers. Mazes define up to four starts ('1'..'4'); usually start
-     * n gets the n-th type of {@link EnemyType}. Level 1 swaps the
-     * second chaser for the roaming {@link EnemyType#DRIFTER}, and the
-     * second loop always brings all four, even in mazes with fewer
-     * starts (the simulation places the extra ones in the pen).
-     *
-     * @param startsInMaze number of chaser starts in the maze file
+     * numbers: one new chaser per level. Level 1 has the
+     * {@link EnemyType#BRUTE} and the roaming {@link EnemyType#DRIFTER},
+     * level 2 adds the {@link EnemyType#DART}, and from level 3 on the
+     * {@link EnemyType#PINCER} completes the four. Start 1 always gets
+     * the BRUTE. If the maze has fewer starts than chasers, the
+     * simulation places the extra ones in the pen; extra starts stay
+     * empty.
      */
-    public EnemyType[] roster(int startsInMaze) {
-        if (level == 1 && startsInMaze == FIRST_LEVEL_ROSTER.length) {
-            return FIRST_LEVEL_ROSTER.clone();
-        }
-        int count = level >= FULL_ROSTER_LEVEL ? EnemyType.values().length : startsInMaze;
-        EnemyType[] roster = new EnemyType[count];
-        for (int i = 0; i < count; i++) {
-            roster[i] = EnemyType.forIndex(i);
-        }
-        return roster;
+    public EnemyType[] roster() {
+        int index = Math.min(Math.max(level, 1), ROSTERS.length) - 1;
+        return ROSTERS[index].clone();
     }
 }

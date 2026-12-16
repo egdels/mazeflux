@@ -27,6 +27,10 @@ public final class MenuScreen extends TextMenuScreen {
     private static final Color LOGO_BOTTOM = Palette.PLAYER;
     private static final Color LOGO_TOP = Palette.ACCENT;
 
+    /** What each figure does, under its name. */
+    private static final String[] ROLES = {"das bist du", "jagt dich", "schneidet ab",
+        "kreist ein", "stürmt los"};
+
     private final Color scratch = new Color();
 
     public MenuScreen(MazeFluxGame game) {
@@ -59,12 +63,12 @@ public final class MenuScreen extends TextMenuScreen {
     }
 
     private float castSize(float width, float unit) {
-        return Math.min(width / 6.4f, 50f * unit);
+        return Math.min(width / 6.2f, 64f * unit);
     }
 
     @Override
     protected float contentHeight(float width, float unit) {
-        return logoSize(width, unit) * 2.6f + castSize(width, unit) * 1.5f + 30f * unit;
+        return logoSize(width, unit) * 2.6f + castSize(width, unit) * 1.6f + 44f * unit;
     }
 
     @Override
@@ -96,14 +100,6 @@ public final class MenuScreen extends TextMenuScreen {
             batch.flush();
             Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         }
-        // Flux sits on the last letter and looks around.
-        float sit = size * 1.05f;
-        float fx = x + textWidth / 2f - size * 0.35f;
-        float fy = y + size * 0.5f + sit * 0.42f;
-        float look = (float) Math.sin(time * 0.9f);
-        boolean blink = (time % 3.7f) < 0.12f;
-        figures.player(fx, fy, sit, look > 0.3f ? 1f : (look < -0.3f ? -1f : 0f), 0f,
-                blink ? Figures.Mood.BLINK : Figures.Mood.NORMAL, 0f, 0f, 1f, 0f, time);
     }
 
     /** The cast in a row with their names; a hop runs through the line. */
@@ -128,8 +124,10 @@ public final class MenuScreen extends TextMenuScreen {
                         hop > 0.6f ? Figures.Look.CHARGING : Figures.Look.NORMAL, 0f, time, i);
                 name = Figures.name(type);
             }
-            brush.text(font, name, x, y - size * 0.85f, 7.5f * unit,
-                    i == 0 ? Palette.PLAYER : Palette.TEXT_DIM, 1f, 0);
+            Color nameColor = i == 0 ? Palette.PLAYER : Palette.enemy(EnemyType.forIndex(i - 1));
+            brush.text(font, name, x, y - size * 0.82f, 9f * unit, nameColor, 1f, 0);
+            brush.text(font, ROLES[i], x, y - size * 0.82f - 15f * unit, 7f * unit,
+                    Palette.TEXT_DIM, 1f, 0);
         }
     }
 

@@ -14,7 +14,13 @@ import de.mazeflux.core.save.HighscoreRepository;
 /** The best ten runs as a ranked table; Flux sleeps while there are none. */
 public final class HighscoreScreen extends TextMenuScreen {
 
+    private static final Color[] MEDALS = {Palette.ACCENT, new Color(0xD8DCF0FF),
+        new Color(0xE0955AFF)};
+    private static final String[] RANKS = {"1", "2", "3", "4.", "5.", "6.", "7.", "8.", "9.", "10."};
+
     private final Color scratch = new Color();
+    private String[] scores = new String[0];
+    private String[] levels = new String[0];
     private List<HighscoreRepository.Entry> entries = Collections.emptyList();
 
     public HighscoreScreen(MazeFluxGame game) {
@@ -26,6 +32,12 @@ public final class HighscoreScreen extends TextMenuScreen {
         super.show();
         // Read once: the list does not change while the screen is open.
         entries = game.highscores().entries();
+        scores = new String[entries.size()];
+        levels = new String[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            scores[i] = String.valueOf(entries.get(i).score);
+            levels[i] = entries.get(i).level > 0 ? String.valueOf(entries.get(i).level) : "–";
+        }
     }
 
     @Override
@@ -40,7 +52,11 @@ public final class HighscoreScreen extends TextMenuScreen {
 
     @Override
     protected float contentHeight(float width, float unit) {
-        return entries.isEmpty() ? 220f * unit : (entries.size() + 1) * 34f * unit;
+        if (entries.isEmpty()) {
+            return 220f * unit;
+        }
+        return (entries.size() + 1) * 34f * unit
+                + (entries.size() < HighscoreRepository.MAX_ENTRIES ? 120f * unit : 0f);
     }
 
     @Override
@@ -80,17 +96,28 @@ public final class HighscoreScreen extends TextMenuScreen {
                 brush.roundRect(centerX, y, tableWidth, rowHeight * 0.92f, 10f * unit, scratch,
                         1f);
             }
-            Color color = i == 0 ? Palette.ACCENT : Palette.TEXT;
+            float medalX = left + 24f * unit;
             if (i < 3) {
-                scratch.set(i == 0 ? Palette.ACCENT : (i == 1 ? Palette.TEXT : Palette.enemy(
-                        de.mazeflux.core.sim.EnemyType.PINCER)));
-                brush.draw(Art.Sprite.DISC, left + 24f * unit, y, 22f * unit, scratch, 0.25f);
+                // Gold, silver and bronze medals with the rank inside.
+                Color medal = MEDALS[i];
+                brush.glow(Art.Sprite.GLOW, medalX, y, 40f * unit, medal, 0.3f);
+                brush.draw(Art.Sprite.DISC, medalX, y, 26f * unit / Art.shapeFraction(), medal, 1f);
+                brush.text(font, RANKS[i], medalX, y, textSize * 0.95f, Palette.PUPIL, 1f, 0);
+            } else {
+                brush.text(font, RANKS[i], medalX, y, textSize, Palette.TEXT_DIM, 1f, 0);
             }
-            brush.text(font, (i + 1) + ".", left + 24f * unit, y, textSize, color, 1f, 0);
-            brush.text(font, entry.level > 0 ? String.valueOf(entry.level) : "–",
-                    centerX + 20f * unit, y, textSize, Palette.TEXT_DIM, 1f, 0);
-            brush.text(font, String.valueOf(entry.score), right - 12f * unit, y, textSize, color,
-                    1f, 1);
+            brush.text(font, levels[i], centerX + 20f * unit, y, textSize, Palette.TEXT, 0.75f, 0);
+            brush.boldText(font, scores[i], right - 12f * unit
+                    - brush.measure(font, scores[i], textSize) / 2f, y, textSize,
+                    i == 0 ? Palette.ACCENT : Palette.TEXT, 1f);
+        }
+        if (entries.size() < HighscoreRepository.MAX_ENTRIES) {
+            float size = 44f * unit;
+            float fy = y - rowHeight - size * 0.6f;
+            figures.shadow(centerX, fy, size, 1f);
+            figures.player(centerX, fy, size, 0f, 0f, Figures.Mood.NORMAL, 0f, 0f, 1f, 0f, time);
+            brush.text(font, "Spiel weiter, um mehr Plätze zu füllen.", centerX,
+                    fy - size * 0.9f, 8.5f * unit, Palette.TEXT_DIM, 1f, 0);
         }
     }
 

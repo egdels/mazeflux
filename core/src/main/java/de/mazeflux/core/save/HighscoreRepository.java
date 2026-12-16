@@ -80,19 +80,25 @@ public final class HighscoreRepository {
         }
     }
 
-    /** Adds a run remembered by {@link #savePending} to the list and forgets it. */
+    /**
+     * Adds a run remembered by {@link #savePending} to the list and forgets
+     * it, in one write: if the app dies midway, nothing is lost.
+     */
     public void restorePending() {
         String raw = store.getString(KEY_PENDING, "");
         if (raw.isEmpty()) {
             return;
         }
-        clearPending();
         try {
             String[] fields = raw.split(":");
-            submit(Integer.parseInt(fields[0]), fields.length > 1 ? Integer.parseInt(fields[1]) : 0);
+            int score = Integer.parseInt(fields[0]);
+            int level = fields.length > 1 ? Integer.parseInt(fields[1]) : 0;
+            store(score, level);
         } catch (NumberFormatException e) {
             // A corrupted value is dropped.
         }
+        store.putString(KEY_PENDING, "");
+        store.flush();
     }
 
     /** Records a finished run without a known level. */
@@ -107,6 +113,13 @@ public final class HighscoreRepository {
      * @return true if the score made it into the stored list
      */
     public boolean submit(int score, int level) {
+        boolean kept = store(score, level);
+        store.flush();
+        return kept;
+    }
+
+    /** Merges a run into the stored list without flushing. */
+    private boolean store(int score, int level) {
         if (score <= 0) {
             return false;
         }
@@ -128,7 +141,6 @@ public final class HighscoreRepository {
             }
         }
         store.putString(KEY_HIGHSCORES, raw.toString());
-        store.flush();
         return entries.contains(added);
     }
 }

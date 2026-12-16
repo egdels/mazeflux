@@ -40,6 +40,12 @@ public final class UiFont {
      *         every use
      */
     public static BitmapFont shared() {
+        if (shared != null && generatedSize(UiScale.factor()) != sharedSize) {
+            // The display density changed (display size setting): raster
+            // the font again so text stays sharp. Callers fetch the font
+            // every frame, so nobody keeps the old one.
+            disposeShared();
+        }
         if (shared == null) {
             sharedSize = generatedSize(UiScale.factor());
             FreeTypeFontGenerator generator =

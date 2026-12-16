@@ -33,12 +33,12 @@ public final class Palette {
      * against ten mazes, so a repeated maze comes back in another color.
      */
     private static final Color[] WALLS = {
-        rgb(0x4D7CFF), rgb(0xE0508F), rgb(0x8A5CF0), rgb(0x26A7C9),
-        rgb(0xE0674F), rgb(0xC79A2E), rgb(0x6A4FD8),
+        rgb(0xE84393), rgb(0x3D6BFF), rgb(0xF07A2A), rgb(0x8A5CF0), rgb(0x14A3B8),
+        rgb(0xD6334A), rgb(0x6CC24A), rgb(0xD9A21B), rgb(0x2FB58C), rgb(0x2D9CFF),
     };
     private static final Color[] ORBS = {
-        rgb(0xFFD166), rgb(0x5CF2FF), rgb(0xFFD166), rgb(0xFF7AD0),
-        rgb(0x5CF2FF), rgb(0xFF7AD0), rgb(0xC8FF5C),
+        rgb(0x5CF2FF), rgb(0xFFD166), rgb(0x7DF9FF), rgb(0xFFD166), rgb(0xFF7AD0),
+        rgb(0xC8FF5C), rgb(0xB78CFF), rgb(0x7DF9FF), rgb(0xFF7AD0), rgb(0xFFB15C),
     };
 
     private Palette() {

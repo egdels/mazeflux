@@ -32,6 +32,10 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+            // F-Droid: no commit hash inside the package.
+            vcsInfo {
+                include false
+            }
         }
     }
 
@@ -89,4 +93,10 @@ tasks.register('copyAndroidNatives') {
 
 tasks.matching { it.name.contains('merge') && it.name.contains('JniLibFolders') }.configureEach { packageTask ->
     packageTask.dependsOn 'copyAndroidNatives'
+}
+
+// F-Droid: baseline profiles from androidx.profileinstaller make builds
+// non-reproducible; the game does not need them.
+tasks.matching { it.name.contains('ArtProfile') }.configureEach {
+    enabled = false
 }

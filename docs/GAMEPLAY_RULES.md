@@ -13,9 +13,10 @@ Labyrinths, um das Level abzuschließen. Vier Jäger versuchen, ihn zu
 berühren. Energiekugeln drehen den Spieß für kurze Zeit um.
 
 Ein Lauf geht ohne Unterbrechung von Level zu Level: Nach
-„GESCHAFFT!“ startet nach 2,2 s das nächste Level, Punkte und Leben
-werden übernommen. Nach dem zehnten Labyrinth wiederholen sich die
-Labyrinthe; ab Level 11 sind immer alle vier Jäger dabei, und die
+„GESCHAFFT!“ zeigt eine Karte 3,0 s lang das Ergebnis (ein Tipp
+überspringt sie, frühestens nach 1 s), dann beginnt das nächste Level
+mit seinem Countdown; Punkte und Leben werden übernommen. Nach dem
+zehnten Labyrinth wiederholen sich die Labyrinthe, und die
 Schwierigkeit steigt langsam bis Level 16 weiter und bleibt danach
 gleich. Nach einem Game-over startet ein Tipp das aktuelle Level
 neu, mit 3 Leben und 0 Punkten.
@@ -29,20 +30,28 @@ neu, mit 3 Leben und 0 Punkten.
   (`GameSimulation.copy()`) exakt so weiterläuft wie das Original.
 * Zustände (`GameState`): `READY` (Countdown), `RUNNING`, `DYING`
   (Treffer-Animation), `LEVEL_CLEAR`, `GAME_OVER`, `PAUSED`.
-* Zu Beginn jedes Levels und nach jedem Lebensverlust läuft ein
-  Countdown von 1,8 s. Alle Figuren stehen still; eine schon gewählte
-  Richtung wird sofort übernommen, sodass die erste Bewegung mit dem
-  Spielstart beginnt.
+* Zu Beginn jedes Levels läuft ein Countdown von 1,8 s, nach einem
+  Lebensverlust ein kürzerer von 1,2 s (`GameSimulation.readySeconds()`).
+  Alle Figuren stehen still; eine schon gewählte Richtung wird sofort
+  übernommen, sodass die erste Bewegung mit dem Spielstart beginnt.
 
 ## Steuerung
 
 * Der Spieler läuft mit 5,0 Kacheln/s (plus Flow-Bonus, siehe unten)
-  und hält an Wänden an.
+  und hält an Wänden an, an denen es nicht nur einen Weg weiter gibt.
+* Ecken nimmt die Figur von selbst: Ist der Weg geradeaus zu und genau
+  eine Seite offen, biegt sie ohne Wisch und ohne anzuhalten dorthin ab
+  (wie bei einem Wisch schneidet sie die Kurve). Nur an einer
+  T-Kreuzung vor einer Wand bleibt sie stehen und wartet auf eine
+  Richtung.
 * Richtungswünsche werden 0,6 s lang aufbewahrt (gut 3 Kacheln). Ein
   Wisch vor einer Kreuzung biegt dort ab. Der Wunsch gilt aber nur für
-  die nächste Kreuzung: Passiert die Figur die Mitte einer Kreuzung, an
-  der er nicht ging, verfällt er, statt zwei Kacheln später an einer
-  anderen Kreuzung abzubiegen.
+  die nächste echte Kreuzung (mindestens drei Ausgänge): Passiert die
+  Figur die Mitte einer Kreuzung, an der er nicht ging, verfällt er,
+  statt zwei Kacheln später an einer anderen Kreuzung abzubiegen.
+  Gerade Gangstücke lassen den Wunsch bestehen; an einer Ecke verfällt
+  ein Wunsch in Richtung ihrer geschlossenen Seite, damit die Figur
+  hinter der Ecke nicht umkehrt.
 * Abgebogen wird irgendwo innerhalb der Kreuzungskachel, vor oder nach
   ihrer Mitte. Die Figur schneidet dabei die Kurve: Sie läuft schon in
   die neue Richtung und gleitet gleichzeitig zurück auf die Mittellinie
@@ -50,7 +59,8 @@ neu, mit 3 Leben und 0 Punkten.
 * Später Wisch: Bis 0,7 Kacheln hinter der Mitte einer Kreuzung, an
   der die Richtung offen war, wird noch dort abgebogen; die Figur
   gleitet dabei mit doppeltem Tempo auf die Linie der Kreuzung zurück.
-* Umkehren geht immer sofort.
+* Umkehren geht immer sofort, auch auf einem Tunnelende, aus dem die
+  Figur gerade kam: Sie läuft dann gleich wieder durch den Tunnel.
 * Wischsteuerung (`SwipeTracker`) reagiert, während der Finger sich
   noch bewegt: Sobald er 14 dp in einer klaren Richtung zurückgelegt
   hat (längere Achse mindestens 1,15-mal so lang wie die andere), wird
@@ -69,16 +79,22 @@ neu, mit 3 Leben und 0 Punkten.
 * Pause über die Pause-Schaltfläche in der oberen Leiste, die
   Leertaste/P am Desktop oder automatisch beim Verlassen der App.
   Zurück bzw. Escape pausiert zuerst; ein zweites Zurück beendet den
-  Lauf, trägt den Punktestand ein und führt ins Menü. Ein Wisch in der
-  Pause setzt das Spiel fort und lenkt zugleich.
+  Lauf, trägt den Punktestand ein und führt ins Menü. Weiter geht es
+  über die Schaltfläche der Pausenkarte; danach läuft ein Countdown von
+  1,2 s, bevor sich die Figuren wieder bewegen. Ein Wisch setzt das
+  Spiel nicht fort.
 
 ## Labyrinth
 
 * Alle Labyrinthe sind 15×27 Kacheln groß (Hochformat) und werden von
   `tools/mazegen.py` erzeugt (siehe `docs/LEVEL_FORMAT.md`).
-* In der Mitte liegt der Zwinger der Jäger mit einem Tor (`=`), das
-  nur Jäger passieren.
-* Tunnel (`T`) an beiden Enden der mittleren Reihe verbinden linken und
+* Jedes Labyrinth hat seinen eigenen Grundriss: Lage und Größe des
+  Zwingers, die Reihe des Tunnels, der Startplatz des Spielers und die
+  Plätze der Energiekugeln wechseln von Level zu Level.
+* Der Zwinger der Jäger liegt auf der Mittelachse und hat oben ein Tor
+  (`=`), das nur Jäger passieren.
+* Kein Gang ist länger als 7 Schritte von einer Kreuzung zur nächsten.
+* Tunnel (`T`) an beiden Enden einer Reihe verbinden linken und
   rechten Rand. Spieler und Jäger nutzen sie; Jäger sind im Tunnel und
   kurz davor auf 55 % ihres Tempos gebremst.
 
@@ -90,9 +106,9 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
 | Typ | Aussehen | Jagdverhalten |
 | --- | -------- | ------------- |
 | `BRUTE` | roter Kasten mit Augenbrauen | läuft auf dem kürzesten Weg (Breitensuche) auf den Spieler zu |
-| `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 7 Kacheln voraus) und schneidet ihm den Weg ab |
+| `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 4 Kacheln voraus) und schneidet ihm den Weg ab (`Enemy.isCuttingOff()`); ist er höchstens 3 Schritte Laufweg entfernt, läuft er direkt auf ihn zu |
 | `PINCER` | bernsteinfarbene Krabbe | zielt auf den Punkt gegenüber dem nächsten anderen jagenden Jäger, gespiegelt am Spieler; zwei Jäger bilden so eine Zange |
-| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, nie hinter seinem Rücken), holt er 0,25 s Anlauf und stürmt dann mit 130 % seines Tempos auf ihn zu, höchstens aber mit 105 % des Spielertempos |
+| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, nie hinter seinem Rücken), holt er 0,25 s Anlauf und stürmt dann mit 130 % seines Tempos auf ihn zu, höchstens aber mit 98 % des Spielertempos |
 
 * Jäger entscheiden nur an Kachelmitten über die nächste Kachel und
   kehren nie von sich aus um. Bei einem Wechsel zwischen Scatter und
@@ -102,10 +118,17 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
   Richtung, die ihrem Ziel in Luftlinie am nächsten kommt. Steht der
   Spieler aber länger als 1,5 s still, laufen alle jagenden Jäger auf
   dem kürzesten Weg zu ihm: Es gibt kein sicheres Versteck.
-* **Jagd am Ende:** Sind nur noch 20 Punkte übrig, jagt der `BRUTE`
+* **Endspurt:** Sind nur noch 20 Punkte übrig, jagt der `BRUTE`
   (`GameSimulation.isHunting()`): Er macht keine Scatter-Phasen mehr
-  mit und ist 8 % schneller. Nach einem Lebensverlust setzt die Jagd
-  mit dem Spielbeginn wieder ein.
+  mit und ist 8 % schneller, höchstens aber 97 % des Spielertempos.
+  Nach einem Lebensverlust setzt die Jagd erst nach 4 s Spielzeit
+  wieder ein. Für den Spieler gilt im Endspurt (siehe auch „Flow“):
+  * Jeder der letzten 20 Punkte bringt pauschal 50 Punkte, unabhängig
+    vom Flow.
+  * Er läuft mindestens so schnell wie auf Flow-Stufe 2 (5,6 Kacheln/s).
+  * Punkte in einer Nachbarkachel nimmt er im Vorbeilaufen mit, sobald
+    er höchstens 1 Kachel von ihnen entfernt ist, etwa den ersten
+    Punkt eines Seitengangs beim Überqueren der Kreuzung.
 * **Wellen:** Die Jäger wechseln zwischen Scatter (jeder zieht sich in
   seine Ecke zurück) und Chase (Jagd). Es gibt vier Wellen aus Scatter
   und Chase; danach jagen sie dauerhaft. Die Wellenuhr steht still,
@@ -144,23 +167,33 @@ Punkte ohne Pause zu fressen baut *Flow* auf:
 
 * Je 8 Punkte in Folge steigt der Flow um eine Stufe, höchstens bis
   Stufe 4.
-* Ein Punkt bringt 10 × (1 + Flow-Stufe) Punkte, also 10 bis 50.
+* Ein Punkt bringt 10 × (1 + Flow-Stufe) Punkte, also 10 bis 50 (im
+  Endspurt pauschal 50).
 * Jede Flow-Stufe macht den Spieler 6 % schneller (bis 6,2
   Kacheln/s).
-* Vergehen 0,7 s ohne gefressenen Punkt, endet der Flow; das meldet
-  `GameEventListener.onFlowBroken(vorherigeStufe)`. Eine Energiekugel
-  hält den Flow am Leben, zählt aber nicht als Punkt.
+* Vergehen 0,7 s ohne gefressenen Punkt, geht eine Flow-Stufe verloren
+  (nicht der ganze Flow), und das nächste Zeitfenster von 0,7 s
+  beginnt; von Stufe 4 bis 0 dauert es also 2,8 s. Jeden Verlust meldet
+  `GameEventListener.onFlowBroken(vorherigeStufe)`. Wie viel vom
+  Zeitfenster noch bleibt, liefert `GameSimulation.flowWindowLeft()`
+  (1 bis 0). Eine Energiekugel hält den Flow am Leben, zählt aber nicht
+  als Punkt.
+* Der Tempo-Bonus einer verlorenen Stufe klingt über 1 s aus, statt die
+  Figur schlagartig abzubremsen.
 * Auf der höchsten Stufe verlängert eine Energiekugel die
   Verängstigung um 1,5 s.
 
 ## Bonus-Edelstein
 
 Nach 35 % und nach 75 % der gefressenen Punkte erscheint ein
-Edelstein und bleibt 9 s liegen. Er bringt 300 + 200 × (Level − 1)
-Punkte. Sein Platz wechselt: eine zufällige erreichbare Kachel,
-mindestens 4 Schritte vom Spieler und 6 Schritte Laufweg von jedem
-gefährlichen Jäger entfernt, bevorzugt leer, unterhalb des Zwingers und
-in der Mitte. Geht ein Leben verloren, während ein Edelstein liegt,
+Edelstein und bleibt 9 s liegen. Er bringt bis Level 3 1000 Punkte,
+danach 200 mehr je Level, höchstens 3000 (ab Level 13). Er erscheint
+auf dem Weg des Spielers: auf einer Kachel 4 bis 8 Schritte voraus in
+seiner Laufrichtung (ohne umzukehren), mindestens 6 Schritte Laufweg
+von jedem gefährlichen Jäger entfernt, bevorzugt leer. Gibt es dort
+keine solche Kachel, nimmt er eine zufällige sichere Kachel mindestens
+4 Schritte vom Spieler, bevorzugt leer, unterhalb des Zwingers und in
+der Mitte. Geht ein Leben verloren, während ein Edelstein liegt,
 erscheint er mit dem Neustart der Runde wieder (volle 9 s). Ein Ring
 um den Edelstein schrumpft mit der verbleibenden Zeit; in den letzten
 2 s blinkt er.
@@ -168,7 +201,7 @@ um den Edelstein schrumpft mit der verbleibenden Zeit; in den letzten
 ## Hilfen auf dem Bildschirm
 
 * Sind höchstens 15 Punkte übrig, leuchten sie stärker.
-* Sind höchstens 12 Punkte übrig, zeigt ein goldener Pfeil neben dem
+* Sind höchstens 20 Punkte übrig, zeigt ein goldener Pfeil neben dem
   Spieler zum nächsten Punkt (nach Laufweg), solange dieser mehr als
   2,5 Kacheln entfernt ist.
 * Ein Jäger im Zwinger blinkt kurz, bevor er herauskommt.
@@ -178,13 +211,13 @@ um den Edelstein schrumpft mit der verbleibenden Zeit; in den letzten
 
 | Ereignis | Punkte |
 | -------- | ------ |
-| Punkt | 10 × (1 + Flow-Stufe) |
+| Punkt | 10 × (1 + Flow-Stufe), im Endspurt 50 |
 | Energiekugel | 50 |
 | Jäger fressen (1./2./3./4. je Kugel) | 250 / 500 / 1000 / 2000 |
-| Edelstein | 300 + 200 × (Level − 1) |
+| Edelstein | 1000 bis Level 3, dann + 200 je Level, höchstens 3000 |
 
 * Startleben: 3, Maximum: 5.
-* Zusatzleben: alle 10 000 Punkte (solange das Maximum nicht erreicht
+* Zusatzleben: alle 20 000 Punkte (solange das Maximum nicht erreicht
   ist).
 
 ## Schwierigkeitskurve
@@ -223,19 +256,22 @@ Steuerung nie anders anfühlt. Pro Level ändern sich
 | 15    | 4,83  | 3,05              | 3,50            | 0,8          | 3,0         | 32        |
 | 16+   | 4,86  | 3,05              | 3,50            | 0,8          | 3,0         | 33        |
 
-Jäger bleiben damit stets langsamer als der Spieler (5,0 Kacheln/s);
-nur ein stürmender `DRIFTER` (höchstens 5,25) und der jagende `BRUTE`
-(+8 %) können schneller sein.
+Kein gefährlicher Jäger ist je schneller als 98 % des Spielertempos
+(4,9 Kacheln/s): Das gilt auch für den stürmenden `DRIFTER` und den
+jagenden `BRUTE` (höchstens 97 %, 4,85 Kacheln/s). Auf einer Geraden
+kann der Spieler also jedem Jäger davonlaufen.
 
-**Welche Jäger mitspielen** (`DifficultySettings.roster`): Die
-Labyrinthdatei legt die Startplätze fest (`1`–`4`); Startplatz *n*
-bekommt normalerweise den *n*-ten Typ (`BRUTE`, `DART`, `PINCER`,
-`DRIFTER`). Level 1 hat zwei Jäger, `BRUTE` und den umherstreifenden
-`DRIFTER` (statt `DART`), damit das erste Labyrinth überall Gefahr
-bietet; Level 2 und 3 haben drei, ab Level 4 sind alle vier im Spiel.
-Ab Level 11 (zweiter Durchgang) sind es immer vier: Fehlen dem
-Labyrinth Startplätze, setzt die Simulation die übrigen Jäger in freie
+**Welche Jäger mitspielen** (`DifficultySettings.roster`): Jedes Level
+bringt einen neuen Jäger. Level 1 hat den `BRUTE` und den
+umherstreifenden `DRIFTER`, Level 2 zusätzlich den `DART`, ab Level 3
+spielen alle vier (`BRUTE`, `DART`, `PINCER`, `DRIFTER`). Die
+Labyrinthdatei legt die Startplätze fest (`1`–`4`); Startplatz 1 (über
+dem Tor) bekommt immer den `BRUTE`. Hat ein Labyrinth weniger
+Startplätze als Jäger, setzt die Simulation die übrigen in freie
 Kacheln des Zwingers.
+
+Die zehn Labyrinthe sind nach ihrer gemessenen Schwierigkeit geordnet
+(Testspieler, alle vier Jäger), das leichteste zuerst.
 
 ## Prüfungen
 
@@ -246,11 +282,13 @@ Kacheln des Zwingers.
 * `GameSimulationTest` lässt außerdem den Computerspieler
   (`AutoPlayer`) das erste Labyrinth spielen; er muss es in der Regel
   schaffen.
-* `./gradlew :core:balanceTest` (etwa eine halbe Minute) lässt einen
+* `./gradlew :core:balanceTest` (unter einer Minute) lässt einen
   vorausschauenden Testspieler (`LookaheadPlayer`, probiert alle
-  Richtungen auf Kopien der Simulation) jedes Labyrinth sechsmal
-  spielen und meldet Labyrinthe, in denen er selten gewinnt oder viele
-  Leben verliert.
+  Richtungen auf Kopien der Simulation) die Level 1 bis 20 je zehnmal
+  spielen. Er schlägt fehl, wenn ein Level seltener als achtmal
+  geschafft wird oder mehr als 2,5 Leben je Lauf kostet, wenn die
+  Level 1 bis 3 im Mittel mehr als 0,6 Leben kosten oder wenn sie nicht
+  leichter sind als die Level 8 bis 10.
 * Wie sich das Spiel anfühlt und aussieht, wird mit Probeläufen
   geprüft: `./gradlew desktop:trial` spielt das Spiel unsichtbar (auf
   Wunsch mit dem `AutoPlayer`) und speichert Bildschirmfotos, siehe

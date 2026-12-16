@@ -39,6 +39,7 @@ public final class Figures {
     private static final Color SWEAT = Palette.rgb(0x9FE7FF);
 
     private final Brush brush;
+    private final Color scaredColor = new Color(Palette.ACCENT);
     private final Color body = new Color();
     private final Color rim = new Color();
     private final Color scratch = new Color();
@@ -144,6 +145,11 @@ public final class Figures {
      * @param warn    0..1, flashes the outline (about to leave the pen,
      *                or the scared time is ending)
      */
+    /** Sets the colour scared chasers take (the level's orb colour). */
+    public void scaredColor(Color color) {
+        scaredColor.set(color);
+    }
+
     public void chaser(EnemyType type, float x, float y, float size, float dx, float dy,
                        Look look, float warn, float clock, int index) {
         boolean scared = look == Look.SCARED || look == Look.SCARED_ENDING;
@@ -151,11 +157,16 @@ public final class Figures {
         Palette.rim(body, rim);
         float scale = 1f;
         if (scared) {
-            body.lerp(Palette.SCARED_GREY, 0.55f);
-            Palette.rim(body, rim);
-            scale = 0.86f;
-        }
-        if (warn > 0f) {
+            // One strong signal colour for every edible chaser: the colour
+            // of the level's orb, so orb and prey belong together visibly.
+            body.set(scaredColor);
+            rim.set(scaredColor).lerp(Color.WHITE, 0.75f);
+            if (look == Look.SCARED_ENDING && warn > 0f) {
+                // The end flashes the whole body white.
+                body.lerp(Color.WHITE, 0.8f * warn);
+                rim.set(scaredColor);
+            }
+        } else if (warn > 0f) {
             rim.lerp(Palette.ACCENT, warn);
         }
         float wobble = scared ? 0.07f * (float) Math.sin(clock * 26f + index) : 0f;

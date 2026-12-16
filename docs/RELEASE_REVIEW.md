@@ -1,7 +1,5 @@
 # Abschlussreview für Version 1.0 (Sitzung 8)
 
-
-
 Dieses Dokument fasst das Abschlussreview gemäß Sitzung 8 des
 Umsetzungsauftrags (`docs/konzept.md`) zusammen.
 

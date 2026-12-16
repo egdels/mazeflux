@@ -68,12 +68,16 @@ Die Spiellogik hängt nicht von laufendem libGDX oder Android ab:
 
 Spielzustände (`GameState`: bereit, laufend, Treffer, Level geschafft,
 Game-over, pausiert) werden zentral in der Simulation verwaltet. Pause
-hält die Simulation vollständig an; beim Fokusverlust der App
-pausiert das Spiel automatisch (`GameScreen.pause()`). Der
+hält die Simulation vollständig an. Geht die App in den Hintergrund,
+pausiert `GameScreen.pause()` und sichert den laufenden Punktestand;
+verliert das Fenster nur den Fokus (Benachrichtigungsleiste), meldet
+`AndroidLauncher.onWindowFocusChanged` das über
+`MazeFluxGame.focusLost()`. Weiter geht es über den Knopf „Weiter“
+mit einem Countdown von 1,2 s. Der
 `GameScreen` führt einen Lauf von Level zu Level weiter; nach dem
 zehnten Labyrinth beginnen die Labyrinthe von vorn
 (`GameScreen.mazeOf`), die Schwierigkeit (`DifficultySettings`) steigt
-bis Level 12.
+bis Level 16.
 
 ### Steuerung
 

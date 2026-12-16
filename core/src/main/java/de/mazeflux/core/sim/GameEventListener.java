@@ -18,11 +18,15 @@ public interface GameEventListener {
     }
 
     /**
-     * The flow ended because no dot was eaten in time (called right after
-     * {@link #onFlowLevelChanged(int)} with 0). Not called when the flow
-     * resets because a life was lost or a new round starts.
+     * A flow level was lost because no dot was eaten within
+     * {@link GameSimulation#FLOW_WINDOW}. Each missed window costs one
+     * level, so a fading flow calls this once per level (e.g. 4, 3, 2, 1),
+     * each time right after {@link #onFlowLevelChanged(int)} with
+     * {@code previousLevel - 1}. Not called when a streak below the first
+     * level ends, nor when the flow resets because a life was lost or a
+     * new round starts.
      *
-     * @param previousLevel the flow level that was lost (1..{@link GameSimulation#MAX_FLOW})
+     * @param previousLevel the flow level before the loss (1..{@link GameSimulation#MAX_FLOW})
      */
     default void onFlowBroken(int previousLevel) {
     }

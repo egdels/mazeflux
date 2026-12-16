@@ -62,6 +62,15 @@ class GameSimulationTest {
         set(sim, "scattering", false);
     }
 
+    /** Plays until the player is caught, then through the dying animation. */
+    private static void untilCaughtAndBack(GameSimulation sim) {
+        for (int i = 0; i < 120 * 5 && sim.state() == GameState.RUNNING; i++) {
+            sim.step();
+        }
+        assertEquals(GameState.DYING, sim.state());
+        run(sim, GameSimulation.DYING_SECONDS + 0.1f);
+    }
+
     private static void skipReady(GameSimulation sim) {
         run(sim, GameSimulation.READY_SECONDS + GameSimulation.STEP);
         assertEquals(GameState.RUNNING, sim.state());
@@ -247,7 +256,9 @@ class GameSimulationTest {
                 "#1#######.#",
                 "#.........#",
                 "###########");
-        GameSimulation sim = sim(text, 3);
+        Level level = new LevelParser().parse(text);
+        GameSimulation sim = new GameSimulation(level, 1L, DifficultySettings.forLevel(2), 3, 0);
+        assertEquals(3, sim.enemies().size());
         assertEquals(Enemy.Mode.IN_PEN, sim.enemies().get(1).mode());
         skipReady(sim);
         run(sim, 12f);
@@ -298,8 +309,9 @@ class GameSimulationTest {
         GameSimulation sim = sim(text, 3);
         sim.requestDirection(Direction.RIGHT);
         skipReady(sim);
-        run(sim, 1.5f + GameSimulation.DYING_SECONDS + 0.1f);
+        untilCaughtAndBack(sim);
         assertEquals(GameState.READY, sim.state());
+        assertEquals(GameSimulation.READY_AFTER_DEATH_SECONDS, sim.readySeconds(), 0f);
         assertEquals(2, sim.lives());
         assertEquals(2, sim.round());
         assertEquals(new GridPosition(1, 1), sim.player().tile());
@@ -475,9 +487,33 @@ class GameSimulationTest {
         assertEquals(DifficultySettings.forLevel(1).scaredSeconds()
                 + GameSimulation.MAX_FLOW_ORB_BONUS, sim.enemies().get(0).scaredLeft(), 0.05f);
         assertTrue(broken.isEmpty());
-        run(sim, GameSimulation.FLOW_WINDOW + 0.1f);
-        assertEquals(0, sim.flowLevel());
+        assertTrue(sim.flowWindowLeft() > 0.9f);
+        run(sim, GameSimulation.FLOW_WINDOW + 0.05f);
+        // One missed window costs one level, not the whole flow.
+        assertEquals(GameSimulation.MAX_FLOW - 1, sim.flowLevel());
         assertEquals(List.of(GameSimulation.MAX_FLOW), broken);
+        assertTrue(sim.flowWindowLeft() > 0.8f, "a new window starts");
+        run(sim, 3 * GameSimulation.FLOW_WINDOW + 0.1f);
+        assertEquals(0, sim.flowLevel());
+        assertEquals(List.of(4, 3, 2, 1), broken);
+        assertEquals(0f, sim.flowWindowLeft(), 0f);
+    }
+
+    @Test
+    void theFlowSpeedBonusFadesOutInsteadOfStoppingShort() throws Exception {
+        GameSimulation sim = sim(CROSS, 3);
+        // The player stands still, so no dot keeps the flow alive.
+        skipReady(sim);
+        set(sim, "flowStreak", 2 * GameSimulation.DOTS_PER_FLOW_LEVEL);
+        set(sim, "flowLevel", 2);
+        set(sim, "flowSpeedLevel", 2f);
+        set(sim, "sinceDot", 0f);
+        run(sim, GameSimulation.FLOW_WINDOW + 0.05f);
+        assertEquals(1, sim.flowLevel());
+        float factor = sim.flowSpeedFactor();
+        assertTrue(factor > 1f + GameSimulation.FLOW_SPEED_BONUS, "bonus dropped at once: " + factor);
+        run(sim, GameSimulation.FLOW_SPEED_FADE_SECONDS);
+        assertTrue(sim.flowSpeedFactor() < factor);
     }
 
     @Test
@@ -612,7 +648,7 @@ class GameSimulationTest {
         skipReady(sim);
         set(sim, "gem", new GridPosition(1, 3));
         set(sim, "gemLeft", 5f);
-        run(sim, 1.5f + GameSimulation.DYING_SECONDS + 0.1f);
+        untilCaughtAndBack(sim);
         assertEquals(GameState.READY, sim.state());
         assertNotNull(sim.gem());
         assertEquals(GameSimulation.GEM_SECONDS, sim.gemLeft(), 0f);
@@ -684,5 +720,273 @@ class GameSimulationTest {
         for (int i = 0; i < sim.enemies().size(); i++) {
             assertEquals(sim.enemies().get(i).tile(), copy.enemies().get(i).tile());
         }
+    }
+
+    /** A winding corridor of corners only; the chaser starts far behind. */
+    private static final String CORNERS = String.join("\n",
+            "#########",
+            "#P....###",
+            "#####.###",
+            "#####.###",
+            "#####...#",
+            "#######.#",
+            "#1......#",
+            "#########");
+
+    @Test
+    void cornersAreTakenWithoutASwipeAndWithoutStopping() {
+        GameSimulation sim = sim(CORNERS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        List<Direction> taken = new ArrayList<>();
+        for (int i = 0; i < 120 * 2 && taken.size() < 4; i++) {
+            sim.step();
+            assertTrue(sim.player().isMoving(), "stopped at " + sim.player().x() + ","
+                    + sim.player().y());
+            Direction direction = sim.player().direction();
+            if (taken.isEmpty() || taken.get(taken.size() - 1) != direction) {
+                taken.add(direction);
+            }
+        }
+        assertEquals(List.of(Direction.RIGHT, Direction.DOWN, Direction.RIGHT, Direction.DOWN),
+                taken);
+        assertEquals(7f, sim.player().x(), 0.5f);
+    }
+
+    @Test
+    void aWishForTheClosedSideOfACornerDoesNotTurnTheFigureBack() {
+        GameSimulation sim = sim(CORNERS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        while (sim.player().x() < 4f) {
+            sim.step();
+        }
+        sim.requestDirection(Direction.UP);
+        run(sim, 0.4f);
+        assertEquals(Direction.DOWN, sim.player().direction());
+        assertEquals(null, sim.player().wish());
+        assertTrue(sim.player().y() > 2f);
+    }
+
+    @Test
+    void noDangerousChaserIsFasterThanThePlayer() throws Exception {
+        String text = String.join("\n",
+                "#########",
+                "#P......#",
+                "#.#####.#",
+                "#1.....2#",
+                "#########");
+        Level level = new LevelParser().parse(text);
+        float cap = GameSimulation.ENEMY_SPEED_CAP * DifficultySettings.PLAYER_SPEED;
+        for (int number = 1; number <= 30; number++) {
+            GameSimulation sim = new GameSimulation(level, 1L,
+                    DifficultySettings.forLevel(number), 3, 0);
+            set(sim, "hunting", true);
+            for (Enemy enemy : sim.enemies()) {
+                enemy.mode = Enemy.Mode.ACTIVE;
+                assertTrue(sim.speedOf(enemy) <= cap + 1e-4f, "level " + number);
+                enemy.charging = true;
+                enemy.windUp = 0f;
+                assertTrue(sim.speedOf(enemy) <= cap + 1e-4f, "charge, level " + number);
+                enemy.stopCharging();
+                if (enemy.type() == EnemyType.BRUTE) {
+                    // Hunting adds speed only up to the hunting cap.
+                    assertTrue(sim.speedOf(enemy) <= Math.max(GameSimulation.HUNTING_SPEED_CAP
+                            * DifficultySettings.PLAYER_SPEED, sim.difficulty().enemySpeed())
+                            + 1e-4f, "hunt, level " + number);
+                    assertTrue(sim.speedOf(enemy)
+                            >= sim.difficulty().enemySpeed() - 1e-4f, "hunt, level " + number);
+                }
+            }
+        }
+    }
+
+    @Test
+    void afterALostLifeTheHuntWaitsABit() throws Exception {
+        String text = String.join("\n",
+                "#######",
+                "#P...1#",
+                "#.###.#",
+                "#.....#",
+                "#######");
+        GameSimulation sim = sim(text, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        sim.step();
+        assertTrue(sim.isHunting());
+        untilCaughtAndBack(sim);
+        run(sim, sim.readySeconds() + 0.1f);
+        assertEquals(GameState.RUNNING, sim.state());
+        assertFalse(sim.isHunting());
+        set(sim, "huntDelay", 0.01f);
+        run(sim, 0.05f);
+        assertTrue(sim.isHunting() || sim.state() != GameState.RUNNING);
+    }
+
+    @Test
+    void inTheEndgameDotsNextToTheWayArePickedUpForFlatPoints() {
+        String text = String.join("\n",
+                "#########",
+                "#P__.__.#",
+                "#_#.#_#_#",
+                "#_______#",
+                "#######_#",
+                "#1______#",
+                "#########");
+        GameSimulation sim = sim(text, 3);
+        List<Integer> points = new ArrayList<>();
+        sim.setEventListener(new GameEventListener() {
+            @Override
+            public void onDotEaten(float x, float y, int flowLevel, int p) {
+                points.add(p);
+            }
+        });
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        while (sim.player().x() < 3.2f) {
+            sim.step();
+        }
+        // The dot below the junction at x=3 went with passing it.
+        assertFalse(sim.dots().contains(new GridPosition(3, 2)));
+        assertEquals(Direction.RIGHT, sim.player().direction());
+        run(sim, 0.3f);
+        assertFalse(sim.dots().contains(new GridPosition(4, 1)));
+        assertEquals(List.of(GameSimulation.ENDGAME_DOT_POINTS,
+                GameSimulation.ENDGAME_DOT_POINTS), points);
+    }
+
+    @Test
+    void theDartCutsOffOnlyFromAfarAndShowsIt() throws Exception {
+        Level level = asset(3);
+        GameSimulation sim = new GameSimulation(level, 3L, DifficultySettings.forLevel(3), 99, 0);
+        Enemy dart = null;
+        for (Enemy enemy : sim.enemies()) {
+            if (enemy.type() == EnemyType.DART) {
+                dart = enemy;
+            }
+        }
+        assertNotNull(dart);
+        AutoPlayer bot = new AutoPlayer(1);
+        int cutting = 0;
+        for (int i = 0; i < 120 * 60 && !sim.state().isTerminal(); i++) {
+            Direction direction = bot.decide(sim);
+            if (direction != null) {
+                sim.requestDirection(direction);
+            }
+            sim.step();
+            if (dart.isCuttingOff()) {
+                cutting++;
+                assertTrue(dart.isDangerous());
+                assertFalse(dart.tile().equals(sim.player().tile()));
+            }
+        }
+        assertTrue(cutting > 0, "the DART never cut off");
+    }
+
+    @Test
+    void theGemIsWorthAtLeastAThousand() {
+        Level level = new LevelParser().parse(CROSS);
+        int[] expected = {1000, 1000, 1000, 1200, 1400};
+        for (int number = 1; number <= expected.length; number++) {
+            GameSimulation sim = new GameSimulation(level, 1L,
+                    DifficultySettings.forLevel(number), 3, 0);
+            assertEquals(expected[number - 1], sim.gemPoints());
+        }
+        GameSimulation late = new GameSimulation(level, 1L, DifficultySettings.forLevel(30), 3, 0);
+        assertEquals(GameSimulation.GEM_MAX_POINTS, late.gemPoints());
+    }
+
+    @Test
+    void theGemAppearsOnThePlayersWay() throws Exception {
+        Level level = asset(2);
+        int near = 0;
+        for (long seed = 1; seed <= 6; seed++) {
+            GameSimulation sim = new GameSimulation(level, seed, DifficultySettings.forLevel(2),
+                    99, 0);
+            AutoPlayer bot = new AutoPlayer(2);
+            for (int i = 0; i < 120 * 200 && sim.gem() == null && !sim.state().isTerminal(); i++) {
+                Direction direction = bot.decide(sim);
+                if (direction != null) {
+                    sim.requestDirection(direction);
+                }
+                sim.step();
+            }
+            GridPosition gem = sim.gem();
+            assertNotNull(gem);
+            int d = walk(level, sim.player().tile(), gem);
+            if (d >= GameSimulation.GEM_MIN_AHEAD && d <= GameSimulation.GEM_MAX_AHEAD) {
+                near++;
+            }
+        }
+        assertTrue(near >= 4, "gems near the player: " + near);
+    }
+
+    private static int walk(Level level, GridPosition from, GridPosition to) {
+        java.util.Map<GridPosition, Integer> dist = new java.util.HashMap<>();
+        java.util.ArrayDeque<GridPosition> queue = new java.util.ArrayDeque<>();
+        dist.put(from, 0);
+        queue.add(from);
+        while (!queue.isEmpty()) {
+            GridPosition tile = queue.remove();
+            if (tile.equals(to)) {
+                return dist.get(tile);
+            }
+            List<GridPosition> next = new ArrayList<>();
+            for (Direction direction : Direction.values()) {
+                next.add(new GridPosition(tile.x() + direction.dx(), tile.y() + direction.dy()));
+            }
+            GridPosition linked = level.teleportLinks().get(tile);
+            if (linked != null) {
+                next.add(linked);
+            }
+            for (GridPosition n : next) {
+                if (level.tileMap().isWalkable(n.x(), n.y()) && !dist.containsKey(n)) {
+                    dist.put(n, dist.get(tile) + 1);
+                    queue.add(n);
+                }
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    @Test
+    void thePointerToTheNearestDotFollowsTheCorridors() {
+        String text = String.join("\n",
+                "#######",
+                "#P#.__#",
+                "#_#_#_#",
+                "#_____#",
+                "#####1#",
+                "#######");
+        assertEquals(Direction.DOWN, sim(text, 3).directionToNearestDot());
+        String tunnel = String.join("\n",
+                "#######",
+                "T__P#.T",
+                "###_###",
+                "#1__###",
+                "#######");
+        assertEquals(Direction.LEFT, sim(tunnel, 3).directionToNearestDot());
+    }
+
+    @Test
+    void turningBackOnATunnelEndGoesThroughTheTunnelAgain() {
+        String text = String.join("\n",
+                "#########",
+                "T__P_.__T",
+                "###_#####",
+                "#1______#",
+                "#########");
+        GameSimulation sim = sim(text, 3);
+        sim.requestDirection(Direction.LEFT);
+        skipReady(sim);
+        // Through the tunnel: out on the left, in on the right.
+        while (sim.player().x() < 7.5f && sim.state() == GameState.RUNNING) {
+            sim.step();
+        }
+        assertEquals(8f, sim.player().x(), 0.6f);
+        // Turn back right on the tunnel end it just came out of.
+        sim.requestDirection(Direction.RIGHT);
+        run(sim, 0.4f);
+        assertTrue(sim.player().x() < 3f, "stuck at " + sim.player().x());
     }
 }

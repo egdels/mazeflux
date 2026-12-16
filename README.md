@@ -74,7 +74,7 @@ string in `-Ptrial="..."`:
 | `--seed S` | seed for the chasers' random choices (default 1) |
 | `--shots t1,t2,...` | game seconds at which screenshots are taken (default 1) |
 | `--steer t:DIR,...` | direction wishes at given seconds, DIR is `UP`, `DOWN`, `LEFT` or `RIGHT` |
-| `--tap t:X:Y,...` | taps at pixel positions (origin top left) at given seconds |
+| `--tap t:X:Y[:HOLD],...` | taps at pixel positions (origin top left) at given seconds; the finger lifts after HOLD seconds (default 0.1) |
 | `--size WxH` | window size in pixels (default 1080x2340) |
 | `--density D` | display density used for UI scaling (default 2.75) |
 

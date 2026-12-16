@@ -37,7 +37,7 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   10 000 Punkte (höchstens 5 Leben)
 * Ein Lauf geht ohne Unterbrechung von Level zu Level; nach dem
   zehnten Labyrinth wiederholen sich die Labyrinthe, die
-  Schwierigkeit steigt bis Level 12 weiter
+  Schwierigkeit steigt weiter (inzwischen bis Level 16)
 * Neue Schwierigkeitskurve (`DifficultySettings`): schnellere Jäger,
   kürzere Verängstigung, schnellere Freigabe, kürzere Scatter-Phasen
 * Zehn neue Labyrinthe im Hochformat (15×27), erzeugt mit
@@ -58,6 +58,37 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
 * Neuer Desktop-Task `./gradlew desktop:trial`: spielt das Spiel
   unsichtbar mit fester Frame-Zeit, optional mit Computerspieler
   (`AutoPlayer`), und speichert Bildschirmfotos
+
+### Geändert (zweite Prüfrunde)
+
+* Spiel: ein neuer Jäger pro Level (Level 1 zwei, Level 2 drei, ab
+  Level 3 alle vier), Labyrinthe nach Schwierigkeit sortiert und mit
+  unterschiedlichem Zwinger, Tunnel, Start und Kugeln; Gänge ohne
+  Kreuzung höchstens 7 Kacheln lang
+* Kurven ohne Abzweig nimmt die Figur von selbst; Wünsche verfallen nur
+  an echten Kreuzungen
+* Endspurt fairer: Jagd erst 4 s nach einem Lebensverlust, Jäger nie
+  schneller als der Spieler, Punkte im Nachbargang werden mitgenommen,
+  feste Punkte für die letzten 20 Punkte; Pfeil zum nächsten Punkt
+  folgt den Gängen
+* Flow fällt stufenweise statt auf null; ein Ring um die Figur zeigt
+  die verbleibende Zeit; Anzeige heißt „Punkte ×N“
+* Edelstein 1000–3000 Punkte, erscheint auf dem Weg vor dem Spieler;
+  Zusatzleben alle 20 000 Punkte
+* Optik: Neon-Kanten, zehn verschiedene Farbthemen, fressbare Jäger in
+  der Farbe der Kugel, Kugeln ohne Symbol, goldene Hauptknöpfe,
+  Hinweise für Jagd und Abschneiden, Fänger tritt beim Treffer zurück
+* Karten: „Geschafft!“ mit großen Levelpunkten, Edelstein-Symbolen und
+  Weitertippen; Game over mit Rekord und „Weiter ab Level N“; Pause mit
+  Ton und Neustart
+* Menüs: Figuren mit Rollen, Einstellungen mit Schaltern und
+  Spielanleitung, Bestenliste mit Medaillen, Level-Auswahl mit
+  Bestwerten, Über-Seite mit Version; Querformat mit Seitenspalte
+* Technik: Kartenknöpfe reagieren auch bei normal langen Tipps,
+  abgebrochene Berührungen werden verworfen, Benachrichtigungsleiste
+  stoppt auch den Countdown, Release-APK ohne Baseline-Profile und
+  Commit-Angabe (reproduzierbar), Testschalter pro Start, Schrift nach
+  Dichteänderung neu gerastert, weniger Allokationen pro Bild
 
 ### Geändert (erste Prüfrunde)
 

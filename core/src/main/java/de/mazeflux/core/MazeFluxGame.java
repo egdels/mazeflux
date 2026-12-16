@@ -33,18 +33,18 @@ public class MazeFluxGame extends Game {
 
     /** Human readable application name, used by launchers. */
     public static final String NAME = "MazeFlux";
+    /** Shown on the about page; kept in step with {@code version} in build.gradle by a test. */
+    public static final String VERSION = "1.0.0";
 
     /** Number of levels shipped with the game. */
     public static final int LEVEL_COUNT = 10;
 
     /**
-     * Test switch: when true, all levels are unlocked without touching
-     * the persisted progress. Can be enabled either by flipping this
-     * constant or by starting the game with the JVM system property
-     * {@code -Dmazeflux.unlockAllLevels=true} (desktop).
+     * Desktop test switch: the JVM system property
+     * {@code -Dmazeflux.unlockAllLevels=true} unlocks all levels without
+     * touching the persisted progress.
      */
-    public static final boolean UNLOCK_ALL_LEVELS =
-            Boolean.getBoolean("mazeflux.unlockAllLevels");
+    static final String UNLOCK_PROPERTY = "mazeflux.unlockAllLevels";
 
     /** Name of the local preferences file. */
     static final String PREFERENCES_NAME = "mazeflux";
@@ -55,16 +55,26 @@ public class MazeFluxGame extends Game {
     private GdxSoundPlayer soundPlayer;
     private final BackKeyFilter backKeyFilter = new BackKeyFilter();
     private final Haptics platformHaptics;
+    private final boolean unlockAllLevels;
     private Art art;
 
     /** Creates the game without haptic feedback (desktop). */
     public MazeFluxGame() {
-        this(Haptics.NO_OP);
+        this(Haptics.NO_OP, Boolean.getBoolean(UNLOCK_PROPERTY));
     }
 
     /** @param haptics platform haptic feedback, e.g. provided by the Android launcher */
     public MazeFluxGame(Haptics haptics) {
+        this(haptics, false);
+    }
+
+    /**
+     * @param haptics         platform haptic feedback, e.g. provided by the Android launcher
+     * @param unlockAllLevels test switch: all levels playable, progress untouched
+     */
+    public MazeFluxGame(Haptics haptics, boolean unlockAllLevels) {
         this.platformHaptics = haptics != null ? haptics : Haptics.NO_OP;
+        this.unlockAllLevels = unlockAllLevels;
     }
 
     @Override
@@ -76,7 +86,7 @@ public class MazeFluxGame extends Game {
         settings = new GameSettings(store);
         highscores = new HighscoreRepository(store);
         highscores.restorePending();
-        progress = new ProgressRepository(store, LEVEL_COUNT, UNLOCK_ALL_LEVELS);
+        progress = new ProgressRepository(store, LEVEL_COUNT, unlockAllLevels);
         soundPlayer = new GdxSoundPlayer(settings);
         // The Android back key is handled by the screens instead of
         // closing the activity.
@@ -111,7 +121,6 @@ public class MazeFluxGame extends Game {
         return settings;
     }
 
-    /** @return the local highscore list */
     /** The window lost focus (e.g. the notification shade): pause a running game. */
     public void focusLost() {
         if (getScreen() instanceof de.mazeflux.core.screens.GameScreen) {
@@ -119,6 +128,7 @@ public class MazeFluxGame extends Game {
         }
     }
 
+    /** @return the local highscore list */
     public HighscoreRepository highscores() {
         return highscores;
     }

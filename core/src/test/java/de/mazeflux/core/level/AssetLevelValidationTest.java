@@ -84,6 +84,99 @@ class AssetLevelValidationTest {
     }
 
     /**
+     * Longest corridor from one junction (three or more exits) to the
+     * next, in steps. Longer runs without a way out let a chaser that
+     * cuts the player off spring the trap too early.
+     */
+    static final int MAX_CORRIDOR_STEPS = 7;
+
+    @Test
+    void noCorridorRunsLongWithoutAJunction() throws IOException {
+        LevelParser parser = new LevelParser();
+        for (Path file : levelFiles()) {
+            Level level = parser.parse(readLevel(file));
+            int longest = longestCorridor(level);
+            assertTrue(longest <= MAX_CORRIDOR_STEPS,
+                    file.getFileName() + ": corridor of " + longest + " steps without a junction");
+        }
+    }
+
+    @Test
+    void theMazesDoNotAllShareOneTemplate() throws IOException {
+        LevelParser parser = new LevelParser();
+        java.util.Set<GridPosition> gates = new java.util.HashSet<>();
+        java.util.Set<Integer> tunnelRows = new java.util.HashSet<>();
+        java.util.Set<GridPosition> playerStarts = new java.util.HashSet<>();
+        java.util.Set<java.util.Set<GridPosition>> orbLayouts = new java.util.HashSet<>();
+        for (Path file : levelFiles()) {
+            Level level = parser.parse(readLevel(file));
+            TileMap map = level.tileMap();
+            for (int y = 0; y < map.height(); y++) {
+                for (int x = 0; x < map.width(); x++) {
+                    if (map.tileAt(x, y) == TileType.GATE) {
+                        gates.add(new GridPosition(x, y));
+                    }
+                }
+            }
+            for (GridPosition end : level.teleportLinks().keySet()) {
+                tunnelRows.add(end.y());
+            }
+            playerStarts.add(level.playerStart());
+            orbLayouts.add(new java.util.HashSet<>(level.energyItems()));
+        }
+        assertTrue(gates.size() >= 4, "pen positions: " + gates);
+        assertTrue(tunnelRows.size() >= 5, "tunnel rows: " + tunnelRows);
+        assertTrue(playerStarts.size() >= 3, "player starts: " + playerStarts);
+        assertTrue(orbLayouts.size() >= 8, "orb layouts: " + orbLayouts.size());
+    }
+
+    /** @return the most steps between two junctions along a corridor (tunnels included) */
+    static int longestCorridor(Level level) {
+        TileMap map = level.tileMap();
+        int longest = 0;
+        for (int y = 0; y < map.height(); y++) {
+            for (int x = 0; x < map.width(); x++) {
+                GridPosition start = new GridPosition(x, y);
+                if (!map.isWalkable(x, y) || exits(level, start).size() < 3) {
+                    continue;
+                }
+                for (GridPosition first : exits(level, start)) {
+                    GridPosition previous = start;
+                    GridPosition current = first;
+                    int steps = 1;
+                    while (exits(level, current).size() == 2 && !current.equals(start)
+                            && steps < 100) {
+                        List<GridPosition> next = exits(level, current);
+                        GridPosition step = next.get(0).equals(previous) ? next.get(1) : next.get(0);
+                        previous = current;
+                        current = step;
+                        steps++;
+                    }
+                    longest = Math.max(longest, steps);
+                }
+            }
+        }
+        return longest;
+    }
+
+    private static List<GridPosition> exits(Level level, GridPosition tile) {
+        TileMap map = level.tileMap();
+        List<GridPosition> result = new java.util.ArrayList<>(5);
+        for (int[] offset : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int x = tile.x() + offset[0];
+            int y = tile.y() + offset[1];
+            if (map.isWalkable(x, y)) {
+                result.add(new GridPosition(x, y));
+            }
+        }
+        GridPosition linked = level.teleportLinks().get(tile);
+        if (linked != null) {
+            result.add(linked);
+        }
+        return result;
+    }
+
+    /**
      * Repeatedly removes tiles with at most one remaining neighbor
      * (teleport links count as neighbors); the number of rounds until
      * nothing is removed anymore is the depth of the deepest dead end.

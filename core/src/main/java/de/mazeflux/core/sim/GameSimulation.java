@@ -22,15 +22,24 @@ import de.mazeflux.core.level.TileType;
  * <p>Besides the genre's usual rules (eat every dot, energy orbs make
  * the chasers edible for a while) the game has <em>flow</em>: dots
  * eaten without a pause raise the flow level, which multiplies the
- * points per dot and lets the figure run a little faster. A gap of
- * {@link #FLOW_WINDOW} seconds without a dot ends the flow. At the top
- * flow level an energy orb scares the chasers {@link #MAX_FLOW_ORB_BONUS}
- * seconds longer.
+ * points per dot and lets the figure run a little faster. Each gap of
+ * {@link #FLOW_WINDOW} seconds without a dot costs one flow level; the
+ * speed bonus fades out over {@link #FLOW_SPEED_FADE_SECONDS} per level
+ * instead of stopping the figure short. At the top flow level an energy
+ * orb scares the chasers {@link #MAX_FLOW_ORB_BONUS} seconds longer.
  *
- * <p>When only {@link #HUNTING_DOTS} dots are left, the
- * {@link EnemyType#BRUTE} <em>hunts</em>: it no longer scatters and runs
- * {@link #HUNTING_SPEED_FACTOR} times faster, so the last dots do not
- * turn into a slow search.
+ * <p>When only {@link #HUNTING_DOTS} dots are left, the endgame starts:
+ * the {@link EnemyType#BRUTE} <em>hunts</em> (no more scatter phases,
+ * {@link #HUNTING_SPEED_FACTOR} times faster, but never faster than
+ * {@link #HUNTING_SPEED_CAP} times the player's base speed), each dot
+ * is worth a flat {@link #ENDGAME_DOT_POINTS}, the player runs at least
+ * at the speed of flow level {@link #ENDGAME_FLOW_SPEED} and picks up
+ * dots in the tiles next to its own when passing them, so the last dots
+ * do not turn into a slow search. After a lost life the hunt waits
+ * {@link #HUNT_DELAY_AFTER_DEATH} seconds of play.
+ *
+ * <p>No dangerous chaser is ever faster than {@link #ENEMY_SPEED_CAP}
+ * times the player's base speed (tunnels slow them further).
  */
 public final class GameSimulation {
 
@@ -44,8 +53,10 @@ public final class GameSimulation {
     public static final int MAX_FLOW = 4;
     /** Dots in a row needed for each flow level. */
     public static final int DOTS_PER_FLOW_LEVEL = 8;
-    /** Seconds without a dot after which the flow ends. */
+    /** Seconds without a dot after which one flow level is lost. */
     public static final float FLOW_WINDOW = 0.7f;
+    /** Seconds over which the speed bonus of one lost flow level fades out. */
+    public static final float FLOW_SPEED_FADE_SECONDS = 1.0f;
     /** Speed bonus per flow level, relative to the base speed. */
     public static final float FLOW_SPEED_BONUS = 0.06f;
     /** Extra scared seconds of an orb eaten at the top flow level. */
@@ -55,20 +66,43 @@ public final class GameSimulation {
     public static final int HUNTING_DOTS = 20;
     /** Speed factor of the hunting BRUTE. */
     public static final float HUNTING_SPEED_FACTOR = 1.08f;
+    /** The hunting BRUTE is never faster than this times the player's base speed. */
+    public static final float HUNTING_SPEED_CAP = 0.97f;
+    /** No dangerous chaser is ever faster than this times the player's base speed. */
+    public static final float ENEMY_SPEED_CAP = 0.98f;
+    /** Seconds of play after a lost life before the BRUTE hunts again. */
+    public static final float HUNT_DELAY_AFTER_DEATH = 4f;
+    /**
+     * In the endgame the player runs at least as fast as at this flow
+     * level, since scattered dots hardly allow a flow streak.
+     */
+    public static final int ENDGAME_FLOW_SPEED = 2;
+    /** Points of each of the last {@link #HUNTING_DOTS} dots, whatever the flow. */
+    public static final int ENDGAME_DOT_POINTS = 50;
+    /**
+     * In the endgame a dot this close to the player (tile centers, in
+     * tiles) in a neighbouring tile is picked up in passing.
+     */
+    static final float MAGNET_DISTANCE = 1.0f;
     /** A player standing still this long is hunted by every chaser along the shortest path. */
     static final float STALL_SECONDS = 1.5f;
 
+    /** Countdown at the start of a level. */
     public static final float READY_SECONDS = 1.8f;
+    /** Shorter countdown after a lost life; see {@link #readySeconds()}. */
+    public static final float READY_AFTER_DEATH_SECONDS = 1.2f;
     public static final float DYING_SECONDS = 1.6f;
     /** The simulation halts this long after a chaser was eaten, to let the moment land. */
     public static final float EAT_PAUSE_SECONDS = 0.35f;
     public static final float GEM_SECONDS = 9f;
+    /** Highest gem value, reached in level 13. */
+    public static final int GEM_MAX_POINTS = 3000;
 
     public static final int DOT_POINTS = 10;
     public static final int ORB_POINTS = 50;
     /** Points for the first, second, third and fourth chaser eaten on one orb. */
     static final int[] CHAIN_POINTS = {250, 500, 1000, 2000};
-    public static final int EXTRA_LIFE_EVERY = 10000;
+    public static final int EXTRA_LIFE_EVERY = 20000;
 
     /** Distance in tiles at which a dangerous chaser catches the player. */
     static final float CATCH_DISTANCE = 0.6f;
@@ -81,10 +115,17 @@ public final class GameSimulation {
     static final float TUNNEL_FACTOR = 0.55f;
     static final float CHARGE_FACTOR = 1.3f;
     /** A charge is never faster than this times the player's base speed. */
-    static final float CHARGE_SPEED_CAP = 1.05f;
+    static final float CHARGE_SPEED_CAP = ENEMY_SPEED_CAP;
     /** Seconds the drifter winds up before a charge speeds it up. */
     static final float CHARGE_WIND_UP = 0.25f;
     static final int CHARGE_SIGHT = 9;
+    /** How far ahead of the player the DART looks for a junction to cut off, in tiles. */
+    static final int DART_LOOK_AHEAD = 4;
+    /** Within this walking distance the DART stops cutting off and chases directly. */
+    static final int DART_DIRECT_RANGE = 3;
+    /** Walking distance from the player (along its way) at which a new gem appears. */
+    static final int GEM_MIN_AHEAD = 4;
+    static final int GEM_MAX_AHEAD = 8;
     static final float RELEASE_AFTER_DEATH_FACTOR = 0.6f;
     static final float PEN_REST_SECONDS = 0.5f;
 
@@ -123,6 +164,8 @@ public final class GameSimulation {
     private int flowStreak;
     private int flowLevel;
     private float sinceDot = FLOW_WINDOW;
+    /** Flow levels whose speed bonus currently applies; follows the flow level, fading when it drops. */
+    private float flowSpeedLevel;
     private int chain;
     private int wave;
     private float waveTime;
@@ -136,11 +179,19 @@ public final class GameSimulation {
     private int round;
     /** Whether the BRUTE hunts because few dots are left. */
     private boolean hunting;
+    /** Seconds of play left before the hunt may start again after a lost life. */
+    private float huntDelay;
+    /** Length of the current countdown. */
+    private float readySeconds = READY_SECONDS;
     /** Seconds the player has not moved while the game ran. */
     private float stillTime;
     /** Walking distances to the player's tile, derived state, recomputed when it moves on. */
     private int[][] playerField;
     private GridPosition playerFieldTile;
+    /** Cache of {@link #directionToNearestDot()}, derived state. */
+    private GridPosition dotDirectionTile;
+    private int dotDirectionCount = -1;
+    private Direction dotDirection;
 
     /**
      * @param seed  seed for the scared and roaming chasers' random choices
@@ -176,7 +227,7 @@ public final class GameSimulation {
             distanceToExit = null;
         }
         List<GridPosition> starts = new ArrayList<>(level.enemyStarts());
-        EnemyType[] roster = difficulty.roster(starts.size());
+        EnemyType[] roster = difficulty.roster();
         addPenStarts(starts, roster.length);
         for (int i = 0; i < Math.min(roster.length, starts.size()); i++) {
             enemies.add(new Enemy(roster[i], i, starts.get(i)));
@@ -215,6 +266,7 @@ public final class GameSimulation {
         flowStreak = other.flowStreak;
         flowLevel = other.flowLevel;
         sinceDot = other.sinceDot;
+        flowSpeedLevel = other.flowSpeedLevel;
         chain = other.chain;
         wave = other.wave;
         waveTime = other.waveTime;
@@ -226,6 +278,8 @@ public final class GameSimulation {
         gemLost = other.gemLost;
         round = other.round;
         hunting = other.hunting;
+        huntDelay = other.huntDelay;
+        readySeconds = other.readySeconds;
         stillTime = other.stillTime;
         playerField = other.playerField;
         playerFieldTile = other.playerFieldTile;
@@ -307,7 +361,7 @@ public final class GameSimulation {
         switch (state) {
             case READY:
                 player.applyWishOnly(map);
-                if (stateTime >= READY_SECONDS) {
+                if (stateTime >= readySeconds) {
                     setState(GameState.RUNNING);
                 }
                 break;
@@ -344,15 +398,14 @@ public final class GameSimulation {
     private void play() {
         sinceDot += STEP;
         if (sinceDot > FLOW_WINDOW && flowStreak > 0) {
-            int previous = flowLevel;
-            flowStreak = 0;
-            updateFlowLevel();
-            if (previous > 0) {
-                listener.onFlowBroken(previous);
-            }
+            loseFlowLevel();
         }
-        float speed = DifficultySettings.PLAYER_SPEED * (1f + FLOW_SPEED_BONUS * flowLevel);
-        player.step(map, teleports, speed, STEP);
+        if (flowSpeedLevel > flowLevel) {
+            flowSpeedLevel = Math.max(flowLevel, flowSpeedLevel - STEP / FLOW_SPEED_FADE_SECONDS);
+        } else {
+            flowSpeedLevel = flowLevel;
+        }
+        player.step(map, teleports, playerSpeed(), STEP);
         stillTime = player.isMoving() ? 0f : stillTime + STEP;
         eatAtPlayer();
         if (dots.isEmpty()) {
@@ -360,7 +413,10 @@ public final class GameSimulation {
             listener.onLevelCleared();
             return;
         }
-        if (!hunting && dots.size() <= HUNTING_DOTS) {
+        if (huntDelay > 0f) {
+            huntDelay = Math.max(0f, huntDelay - STEP);
+        }
+        if (!hunting && huntDelay <= 0f && dots.size() <= HUNTING_DOTS) {
             hunting = true;
             listener.onHuntingStarted();
         }
@@ -380,6 +436,22 @@ public final class GameSimulation {
     private void setState(GameState newState) {
         state = newState;
         stateTime = 0f;
+    }
+
+    /**
+     * A window passed without a dot: one flow level is lost, and the next
+     * window starts. Below the first level the streak simply ends.
+     */
+    private void loseFlowLevel() {
+        int previous = flowLevel;
+        if (previous == 0) {
+            flowStreak = 0;
+            return;
+        }
+        flowStreak = (previous - 1) * DOTS_PER_FLOW_LEVEL;
+        sinceDot = 0f;
+        updateFlowLevel();
+        listener.onFlowBroken(previous);
     }
 
     private void startRound(boolean afterDeath) {
@@ -402,11 +474,14 @@ public final class GameSimulation {
         scattering = difficulty.scatterSeconds(0) > 0f;
         flowStreak = 0;
         flowLevel = 0;
+        flowSpeedLevel = 0f;
         sinceDot = FLOW_WINDOW;
         pauseLeft = 0f;
         stillTime = 0f;
-        // Hunting starts again once play resumes with few dots left.
+        // Hunting starts again with few dots left, after a breather following a lost life.
         hunting = false;
+        huntDelay = afterDeath ? HUNT_DELAY_AFTER_DEATH : 0f;
+        readySeconds = afterDeath ? READY_AFTER_DEATH_SECONDS : READY_SECONDS;
         gemLost |= gem != null;
         gem = null;
         accumulator = 0f;
@@ -422,18 +497,8 @@ public final class GameSimulation {
 
     private void eatAtPlayer() {
         GridPosition tile = player.tile();
-        if (dots.remove(tile)) {
-            if (sinceDot <= FLOW_WINDOW) {
-                flowStreak++;
-            } else {
-                flowStreak = 1;
-            }
-            sinceDot = 0f;
-            updateFlowLevel();
-            int points = DOT_POINTS * (1 + flowLevel);
-            addScore(points);
-            listener.onDotEaten(tile.x(), tile.y(), flowLevel, points);
-            maybeShowGem();
+        if (dots.contains(tile)) {
+            eatDot(tile);
         } else if (orbs.remove(tile)) {
             sinceDot = 0f;
             addScore(ORB_POINTS);
@@ -455,6 +520,51 @@ public final class GameSimulation {
             listener.onGemEaten(tile.x(), tile.y(), points);
             gem = null;
         }
+        if (isEndgame()) {
+            eatNeighbouringDots(tile);
+        }
+    }
+
+    /** @return whether few dots are left, so the endgame rules apply */
+    private boolean isEndgame() {
+        return !dots.isEmpty() && dots.size() <= HUNTING_DOTS;
+    }
+
+    /**
+     * The endgame's dot magnet: a dot in a tile next to the player's
+     * (and therefore directly connected, as walls fill whole tiles) is
+     * picked up once the player is within {@link #MAGNET_DISTANCE} of
+     * it, e.g. when passing the junction of a side corridor.
+     */
+    private void eatNeighbouringDots(GridPosition tile) {
+        for (Direction direction : Direction.values()) {
+            GridPosition next = new GridPosition(tile.x() + direction.dx(),
+                    tile.y() + direction.dy());
+            if (!dots.contains(next)) {
+                continue;
+            }
+            float dx = next.x() - player.x();
+            float dy = next.y() - player.y();
+            if (dx * dx + dy * dy <= MAGNET_DISTANCE * MAGNET_DISTANCE + 1e-4f) {
+                eatDot(next);
+            }
+        }
+    }
+
+    private void eatDot(GridPosition tile) {
+        boolean endgame = isEndgame();
+        dots.remove(tile);
+        if (sinceDot <= FLOW_WINDOW) {
+            flowStreak++;
+        } else {
+            flowStreak = 1;
+        }
+        sinceDot = 0f;
+        updateFlowLevel();
+        int points = endgame ? ENDGAME_DOT_POINTS : DOT_POINTS * (1 + flowLevel);
+        addScore(points);
+        listener.onDotEaten(tile.x(), tile.y(), flowLevel, points);
+        maybeShowGem();
     }
 
     private void updateFlowLevel() {
@@ -486,13 +596,17 @@ public final class GameSimulation {
     }
 
     /**
-     * Picks a varied tile for the gem: reachable for the player, at least
-     * {@link #GEM_SAFE_DISTANCE} steps from every dangerous chaser, not
-     * right under the player, preferring empty tiles in the lower and
-     * central part of the maze. Falls back to the player's start.
+     * Picks a tile for the gem on the player's way: {@link #GEM_MIN_AHEAD}
+     * to {@link #GEM_MAX_AHEAD} steps ahead in its direction of travel
+     * (any direction while it stands), at least {@link #GEM_SAFE_DISTANCE}
+     * steps from every dangerous chaser, preferring empty tiles. Without
+     * such a tile it takes any safe tile at least 4 steps away, preferring
+     * empty tiles in the lower and central part of the maze, and falls
+     * back to the player's start.
      */
     private GridPosition chooseGemTile() {
         int[][] fromPlayer = walkDistances(player.tile());
+        int[][] ahead = walkDistancesAhead(player.tile(), player.direction());
         List<int[][]> chasers = new ArrayList<>();
         for (Enemy enemy : enemies) {
             if (enemy.isDangerous() || enemy.mode == Enemy.Mode.IN_PEN) {
@@ -523,10 +637,12 @@ public final class GameSimulation {
                 if (!safe) {
                     continue;
                 }
-                // 0 = ideal; empty tiles below the pen and near the middle column come first.
-                int rank = (y > top ? 0 : 2)
-                        + (Math.abs(x - map.width() / 2) <= map.width() / 4 ? 0 : 1)
-                        + (dots.contains(tile) || orbs.contains(tile) ? 4 : 0);
+                boolean onTheWay = ahead[y][x] >= GEM_MIN_AHEAD && ahead[y][x] <= GEM_MAX_AHEAD;
+                // 0 = ideal: empty tiles on the player's way come first, then
+                // empty tiles below the pen and near the middle column.
+                int rank = (dots.contains(tile) || orbs.contains(tile) ? 4 : 0)
+                        + (onTheWay ? 0 : 8 + (y > top ? 0 : 2)
+                                + (Math.abs(x - map.width() / 2) <= map.width() / 4 ? 0 : 1));
                 if (rank < bestRank) {
                     bestRank = rank;
                     best.clear();
@@ -542,9 +658,12 @@ public final class GameSimulation {
         return best.get(nextInt(best.size()));
     }
 
-    /** @return the points for the bonus gem in this level */
+    /**
+     * @return the points for the bonus gem in this level: 1000 up to
+     *         level 3, then 200 more per level, at most {@link #GEM_MAX_POINTS}
+     */
     public int gemPoints() {
-        return 300 + 200 * (difficulty.level() - 1);
+        return Math.min(GEM_MAX_POINTS, 1000 + 200 * Math.max(0, difficulty.level() - 3));
     }
 
     private void addScore(int points) {
@@ -677,7 +796,7 @@ public final class GameSimulation {
         }
     }
 
-    private float speedOf(Enemy enemy) {
+    float speedOf(Enemy enemy) {
         switch (enemy.mode) {
             case LEAVING:
                 return enemy.isScared() ? difficulty.scaredSpeed() : LEAVING_SPEED;
@@ -692,12 +811,15 @@ public final class GameSimulation {
                 } else if (enemy.isCharging()) {
                     speed = Math.min(difficulty.enemySpeed() * CHARGE_FACTOR,
                             DifficultySettings.PLAYER_SPEED * CHARGE_SPEED_CAP);
+                } else if (isHuntingChaser(enemy)) {
+                    speed = Math.max(difficulty.enemySpeed(),
+                            Math.min(difficulty.enemySpeed() * HUNTING_SPEED_FACTOR,
+                                    DifficultySettings.PLAYER_SPEED * HUNTING_SPEED_CAP));
                 } else {
                     speed = difficulty.enemySpeed();
                 }
-                if (!enemy.isScared() && isHuntingChaser(enemy)) {
-                    speed *= HUNTING_SPEED_FACTOR;
-                }
+                // The player can always outrun a chaser on a straight.
+                speed = Math.min(speed, DifficultySettings.PLAYER_SPEED * ENEMY_SPEED_CAP);
                 GridPosition tile = enemy.tile();
                 if (map.contains(tile.x(), tile.y()) && tunnel[tile.y()][tile.x()]) {
                     speed *= TUNNEL_FACTOR;
@@ -759,6 +881,7 @@ public final class GameSimulation {
             }
         }
         Direction chosen;
+        enemy.cuttingOff = false;
         if (enemy.mode == Enemy.Mode.LEAVING) {
             chosen = byDistanceField(options, tile, distanceToExit);
         } else if (enemy.mode == Enemy.Mode.EATEN) {
@@ -784,6 +907,18 @@ public final class GameSimulation {
             }
         } else if (enemy.type() == EnemyType.BRUTE && !scatters(enemy)) {
             chosen = byPath(options, tile);
+        } else if (enemy.type() == EnemyType.DART && !scatters(enemy)) {
+            GridPosition playerTile = player.tile();
+            GridPosition ahead = junctionAhead(playerTile, player.direction());
+            int[][] field = playerField();
+            int near = map.contains(tile.x(), tile.y()) ? field[tile.y()][tile.x()] : UNREACHABLE;
+            if (near <= DART_DIRECT_RANGE || ahead.equals(playerTile)) {
+                // Close by (or nothing to cut off): straight at the player.
+                chosen = byPath(options, tile);
+            } else {
+                enemy.cuttingOff = true;
+                chosen = byTarget(options, tile, ahead.x(), ahead.y());
+            }
         } else {
             float[] target = targetOf(enemy);
             chosen = byTarget(options, tile, target[0], target[1]);
@@ -840,10 +975,6 @@ public final class GameSimulation {
         }
         GridPosition playerTile = player.tile();
         switch (enemy.type()) {
-            case DART: {
-                GridPosition ahead = junctionAhead(playerTile, player.direction());
-                return new float[] {ahead.x(), ahead.y()};
-            }
             case PINCER: {
                 Enemy partner = nearestOtherHunter(enemy, playerTile);
                 if (partner == null) {
@@ -857,14 +988,17 @@ public final class GameSimulation {
         }
     }
 
-    /** @return the first junction (or wall) along the given direction, at most 7 tiles ahead */
+    /**
+     * @return the first junction (or wall) along the given direction, at
+     *         most {@link #DART_LOOK_AHEAD} tiles ahead
+     */
     private GridPosition junctionAhead(GridPosition from, Direction direction) {
         if (direction == null) {
             return from;
         }
         int x = from.x();
         int y = from.y();
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < DART_LOOK_AHEAD; i++) {
             if (!map.isWalkable(x + direction.dx(), y + direction.dy())) {
                 break;
             }
@@ -964,8 +1098,25 @@ public final class GameSimulation {
         return playerField;
     }
 
+    /**
+     * Walking distances from the given tile without turning back first:
+     * the tile behind (against the direction) is not taken as first step.
+     */
+    private int[][] walkDistancesAhead(GridPosition from, Direction direction) {
+        if (direction == null) {
+            return walkDistances(from);
+        }
+        Direction back = direction.opposite();
+        return walkDistances(from, new GridPosition(from.x() + back.dx(), from.y() + back.dy()));
+    }
+
     /** Breadth-first walking distances (no gate, tunnels included) from the given tile. */
     private int[][] walkDistances(GridPosition from) {
+        return walkDistances(from, null);
+    }
+
+    /** As {@link #walkDistances(GridPosition)}, but never stepping from the start onto {@code skip}. */
+    private int[][] walkDistances(GridPosition from, GridPosition skip) {
         int[][] field = new int[map.height()][map.width()];
         for (int[] row : field) {
             Arrays.fill(row, UNREACHABLE);
@@ -989,6 +1140,9 @@ public final class GameSimulation {
                     if (n == null) {
                         continue;
                     }
+                }
+                if (next == 1 && n.equals(skip)) {
+                    continue;
                 }
                 if (map.isWalkable(n.x(), n.y()) && field[n.y()][n.x()] > next) {
                     field[n.y()][n.x()] = next;
@@ -1217,7 +1371,9 @@ public final class GameSimulation {
 
     /**
      * @return whether few dots are left ({@link #HUNTING_DOTS} or less) and
-     *         the {@link EnemyType#BRUTE} hunts without scattering, faster
+     *         the {@link EnemyType#BRUTE} hunts without scattering, faster;
+     *         after a lost life only once {@link #HUNT_DELAY_AFTER_DEATH}
+     *         seconds of play have passed
      */
     public boolean isHunting() {
         return hunting;
@@ -1244,6 +1400,82 @@ public final class GameSimulation {
             }
         }
         return bestDistance == UNREACHABLE ? null : best;
+    }
+
+    /**
+     * @return the first step of the shortest walk (tunnels included) from
+     *         the player's tile to the nearest dot, or null if no dot is
+     *         left, none is reachable or the player stands on it; lets a
+     *         pointer follow the corridors
+     */
+    public Direction directionToNearestDot() {
+        GridPosition tile = player.tile();
+        if (dotDirectionCount == dots.size() && tile.equals(dotDirectionTile)) {
+            return dotDirection;
+        }
+        dotDirectionTile = tile;
+        dotDirectionCount = dots.size();
+        dotDirection = null;
+        GridPosition dot = nearestDot();
+        if (dot == null || dot.equals(tile) || !map.contains(tile.x(), tile.y())) {
+            return null;
+        }
+        int[][] toDot = walkDistances(dot);
+        int best = toDot[tile.y()][tile.x()];
+        GridPosition linked = teleports.get(tile);
+        for (Direction direction : DECISION_ORDER) {
+            int x = tile.x() + direction.dx();
+            int y = tile.y() + direction.dy();
+            int d;
+            if (map.isWalkable(x, y)) {
+                d = toDot[y][x];
+            } else if (linked != null && !map.contains(x, y)) {
+                // Off the border of a tunnel end: through the tunnel.
+                d = toDot[linked.y()][linked.x()];
+            } else {
+                continue;
+            }
+            if (d < best) {
+                best = d;
+                dotDirection = direction;
+            }
+        }
+        return dotDirection;
+    }
+
+    /**
+     * @return the fraction (0..1) of the flow window still left before the
+     *         next flow level is lost, 0 while there is no flow streak;
+     *         meant for a draining ring
+     */
+    public float flowWindowLeft() {
+        if (flowStreak == 0) {
+            return 0f;
+        }
+        return Math.max(0f, 1f - sinceDot / FLOW_WINDOW);
+    }
+
+    /**
+     * @return the length of the current countdown: {@link #READY_SECONDS}
+     *         at the start of a level, {@link #READY_AFTER_DEATH_SECONDS}
+     *         after a lost life
+     */
+    public float readySeconds() {
+        return readySeconds;
+    }
+
+    /**
+     * @return the player's speed factor right now (1 = base speed): the
+     *         flow bonus, fading out after a lost level, and at least the
+     *         bonus of {@link #ENDGAME_FLOW_SPEED} in the endgame
+     */
+    public float flowSpeedFactor() {
+        float levels = isEndgame() ? Math.max(ENDGAME_FLOW_SPEED, flowSpeedLevel) : flowSpeedLevel;
+        return 1f + FLOW_SPEED_BONUS * levels;
+    }
+
+    private float playerSpeed() {
+        return DifficultySettings.PLAYER_SPEED * flowSpeedFactor();
     }
 
     /** @return how long an orb eaten right now would scare the chasers, flow bonus included */

@@ -85,6 +85,34 @@ public final class Brush {
     }
 
     /** Draws an opaque box with rounded corners of radius {@code r}, centered at (x,y). */
+    private final Color buttonColor = new Color();
+
+    /**
+     * A menu or card button. The primary one is solid gold with a darker
+     * bottom edge and a gloss, so it reads as the one to press; others
+     * are dark with a coloured outline.
+     *
+     * @param unit   UI unit, for edge widths
+     * @return the colour to draw the label in
+     */
+    public Color button(float cx, float cy, float w, float h, float radius, Color edge,
+                        boolean primary, boolean enabled, float unit) {
+        float line = Math.max(2f, 1.5f * unit);
+        if (primary && enabled) {
+            float drop = 4f * unit;
+            buttonColor.set(Palette.ACCENT).lerp(Palette.BACKGROUND, 0.5f);
+            roundRect(cx, cy - drop / 2f, w, h + drop, radius, buttonColor, 1f);
+            roundRect(cx, cy, w, h, radius, Palette.ACCENT, 1f);
+            return Palette.PUPIL;
+        }
+        buttonColor.set(Palette.BACKGROUND).lerp(edge, enabled ? 0.65f : 0.25f);
+        roundRect(cx, cy, w, h, radius, buttonColor, 1f);
+        buttonColor.set(Palette.BACKGROUND).lerp(edge, 0.14f);
+        roundRect(cx, cy, w - 2f * line, h - 2f * line, Math.max(0f, radius - line), buttonColor,
+                1f);
+        return enabled ? Palette.TEXT : Palette.TEXT_DIM;
+    }
+
     public void roundRect(float x, float y, float width, float height, float r, Color color,
                           float alpha) {
         r = Math.min(r, Math.min(width, height) / 2f);

@@ -48,6 +48,7 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     private final Color scratch = new Color();
     private int pressed = -1;
     private int pressedPointer = -1;
+    private int menuLayoutKey;
     /** Keyboard focus, -1 until a key is used. */
     private int focus = -1;
     /** Layout and items of the last rendered frame, also used for hit tests. */
@@ -86,6 +87,19 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     }
 
     /** @return whether the item can be chosen */
+    /** @return whether the buttons sit right below the content instead of centred */
+    protected boolean itemsAtTop() {
+        return false;
+    }
+
+    /**
+     * The value of a switch row, or null for a plain button. A switch row
+     * shows its label on the left and an on/off switch on the right.
+     */
+    protected Boolean switchValue(int index) {
+        return null;
+    }
+
     protected boolean isEnabled(int index) {
         return true;
     }
@@ -122,6 +136,8 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     public void render(float delta) {
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
+        // Fetched every frame: the font is rastered again after a density change.
+        font = UiFont.shared();
         if (width <= 0f || height <= 0f) {
             return;
         }
@@ -132,8 +148,21 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         List<String> body = bodyLines();
         float content = contentHeight(width, unit);
         int columns = Math.max(1, gridColumns(width, unit));
-        menuLayout = MenuLayout.compute(width, height, unit, insets.top, insets.bottom,
-                !title().isEmpty(), body.size(), content, frameItems.size(), columns);
+        // The layout is computed again only when one of its inputs changes.
+        int layoutKey = 17;
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(width);
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(height);
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(unit);
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(insets.top);
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(insets.bottom);
+        layoutKey = layoutKey * 31 + Float.floatToIntBits(content);
+        layoutKey = layoutKey * 31 + body.size() * 1009 + frameItems.size() * 31 + columns;
+        if (menuLayout == null || layoutKey != menuLayoutKey) {
+            menuLayout = MenuLayout.compute(width, height, unit, insets.top, insets.bottom,
+                    !title().isEmpty(), body.size(), content, frameItems.size(), columns,
+                    itemsAtTop() ? 0f : 0.5f);
+            menuLayoutKey = layoutKey;
+        }
         // The layout may have shrunk everything to fit a short screen.
         content *= menuLayout.unit / unit;
         unit = menuLayout.unit;
@@ -208,18 +237,18 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                     0.22f + 0.08f * (float) Math.sin(time * 4f));
         }
         float radius = grid ? 14f * unit : h / 2f;
-        scratch.set(Palette.BACKGROUND).lerp(edge, enabled ? (primary ? 1f : 0.6f) : 0.25f);
-        brush.roundRect(cx, cy, w, h, radius, scratch, 1f);
-        float inset = Math.max(2f, 1.5f * unit);
-        scratch.set(Palette.BACKGROUND).lerp(edge, primary ? 0.22f : 0.12f);
-        brush.roundRect(cx, cy, w - 2f * inset, h - 2f * inset, radius - inset, scratch, 1f);
+        Boolean on = grid ? null : switchValue(index);
+        if (on != null) {
+            drawSwitchRow(index, box, w, h, on, unit);
+            return;
+        }
+        Color text = brush.button(cx, cy, w, h, radius, edge, primary, enabled, unit);
         if (index == focus) {
             // Keyboard focus: a thin light ring.
             scratch.set(Palette.TEXT);
             brush.glow(Art.Sprite.GLOW, cx, cy, w * 1.15f, h * 1.6f, 0f, scratch, 0.18f);
         }
         String label = frameItems.get(index);
-        Color text = !enabled ? Palette.TEXT_DIM : (primary ? Palette.ACCENT : Palette.TEXT);
         if (grid) {
             drawTile(index, cx, cy + h * 0.1f, w, h * 0.72f, unit);
             brush.text(font, label, cx, box.y + h * 0.14f + (box.height - h) / 2f,
@@ -227,6 +256,26 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         } else {
             brush.text(font, label, cx, cy, menuLayout.itemSize, text, 1f, 0);
         }
+    }
+
+    /** A settings row: label left, a switch with a sliding knob right. */
+    private void drawSwitchRow(int index, Rectangle box, float w, float h, boolean on,
+                               float unit) {
+        float cx = box.x + box.width / 2f;
+        float cy = box.y + box.height / 2f;
+        brush.button(cx, cy, w, h, 16f * unit, Palette.wall(1), false, true, unit);
+        float left = cx - w / 2f + 20f * unit;
+        brush.text(font, frameItems.get(index), left, cy, menuLayout.itemSize * 0.9f,
+                Palette.TEXT, 1f, -1);
+        float trackW = 52f * unit;
+        float trackH = 28f * unit;
+        float tx = cx + w / 2f - 20f * unit - trackW / 2f;
+        scratch.set(Palette.BACKGROUND).lerp(on ? Palette.PLAYER : Palette.TEXT_DIM,
+                on ? 0.85f : 0.35f);
+        brush.pill(tx, cy, trackW, trackH, scratch, 1f);
+        float knob = trackH - 6f * unit;
+        float kx = tx + (on ? 1f : -1f) * (trackW - trackH) / 2f;
+        brush.draw(Art.Sprite.DISC, kx, cy, knob / Art.shapeFraction(), Palette.TEXT, 1f);
     }
 
     /** Slowly drifting colored light behind everything. */
@@ -283,11 +332,20 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         static MenuLayout compute(float width, float height, float unit, float insetTop,
                                   float insetBottom, boolean header, int bodyLines,
                                   float contentHeight, int itemCount, int columns) {
+            return compute(width, height, unit, insetTop, insetBottom, header, bodyLines,
+                    contentHeight, itemCount, columns, 0.5f);
+        }
+
+        /** @param placement where the buttons sit in the free space: 0 top, 0.5 middle */
+        static MenuLayout compute(float width, float height, float unit, float insetTop,
+                                  float insetBottom, boolean header, int bodyLines,
+                                  float contentHeight, int itemCount, int columns,
+                                  float placement) {
             MenuLayout layout = null;
             // On short screens (landscape phones) everything shrinks until it fits.
             for (int attempt = 0; attempt < 6; attempt++) {
                 layout = computeOnce(width, height, unit, insetTop, insetBottom, header,
-                        bodyLines, contentHeight, itemCount, columns);
+                        bodyLines, contentHeight, itemCount, columns, placement);
                 if (layout.items.isEmpty()
                         || layout.items.get(layout.items.size() - 1).y >= insetBottom) {
                     return layout;
@@ -301,7 +359,7 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         private static MenuLayout computeOnce(float width, float height, float unit,
                                               float insetTop, float insetBottom, boolean header,
                                               int bodyLines, float contentHeight, int itemCount,
-                                              int columns) {
+                                              int columns, float placement) {
             float top = height - insetTop;
             float headerHeight = header ? 72f * unit : 12f * unit;
             float backSize = 44f * unit;
@@ -329,13 +387,17 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                 for (int i = 0; i < itemCount; i++) {
                     int row = i / columns;
                     int col = i % columns;
-                    items.add(new Rectangle(left + col * (tileW + gap),
+                    // A short last row is centred.
+                    int inRow = Math.min(columns, itemCount - row * columns);
+                    float shift = (columns - inRow) * (tileW + gap) / 2f;
+                    items.add(new Rectangle(left + shift + col * (tileW + gap),
                             itemsTop - (row + 1) * tileH - row * gap, tileW, tileH));
                 }
                 itemSize = Math.min(13f * unit, tileH * 0.16f);
             } else {
-                float buttonH = 56f * unit;
-                float gap = 16f * unit;
+                // On tablets the unit is large; buttons stay a sensible share of the height.
+                float buttonH = Math.min(56f * unit, height * 0.07f);
+                float gap = Math.min(16f * unit, height * 0.02f);
                 float needed = itemCount * buttonH + Math.max(0, itemCount - 1) * gap;
                 float available = itemsTop - bottom;
                 if (needed > available && itemCount > 0) {
@@ -345,8 +407,8 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                     needed = itemCount * buttonH + (itemCount - 1) * gap;
                 }
                 float buttonW = Math.min(width - 48f * unit, 300f * unit);
-                // The buttons sit a little above the middle of the free space.
-                float start = itemsTop - Math.max(0f, (available - needed) * 0.4f);
+                // The buttons sit in the middle of the free space.
+                float start = itemsTop - Math.max(0f, (available - needed) * placement);
                 for (int i = 0; i < itemCount; i++) {
                     float y = start - i * (buttonH + gap) - buttonH;
                     items.add(new Rectangle((width - buttonW) / 2f, y, buttonW, buttonH));
@@ -455,7 +517,12 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                     // The Android back gesture is delivered on the UI
                     // thread; screen changes create GL resources and
                     // must run on the render thread.
-                    Gdx.app.postRunnable(TextMenuScreen.this::onBack);
+                    Gdx.app.postRunnable(() -> {
+                        // The screen may have been left before the runnable runs.
+                        if (game.getScreen() == TextMenuScreen.this) {
+                            onBack();
+                        }
+                    });
                     return true;
                 default:
                     return false;
@@ -473,6 +540,17 @@ public abstract class TextMenuScreen extends ScreenAdapter {
             }
             pressedPointer = pointer;
             return true;
+        }
+
+        @Override
+        public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
+            // The system took the gesture over: forget the press.
+            if (pointer == pressedPointer) {
+                pressed = -1;
+                pressedPointer = -1;
+                return true;
+            }
+            return false;
         }
 
         @Override

@@ -23,12 +23,9 @@ public class AndroidLauncher extends AndroidApplication {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Only debug builds honour the test switch.
-        if (BuildConfig.DEBUG && getIntent().getBooleanExtra(EXTRA_UNLOCK_ALL_LEVELS, false)) {
-            // Must be set before the MazeFluxGame class is loaded, as
-            // the test switch is read in a static initializer.
-            System.setProperty("mazeflux.unlockAllLevels", "true");
-        }
+        // Only debug builds honour the test switch; it is read per launch.
+        boolean unlockAll = BuildConfig.DEBUG
+                && getIntent().getBooleanExtra(EXTRA_UNLOCK_ALL_LEVELS, false);
         AndroidApplicationConfiguration configuration = new AndroidApplicationConfiguration();
         configuration.useImmersiveMode = true;
         // Draw edge to edge on every Android version (Android 15+
@@ -37,7 +34,7 @@ public class AndroidLauncher extends AndroidApplication {
         configuration.renderUnderCutout = true;
         configuration.useAccelerometer = false;
         configuration.useCompass = false;
-        game = new MazeFluxGame(new AndroidHaptics(this));
+        game = new MazeFluxGame(new AndroidHaptics(this), unlockAll);
         initialize(game, configuration);
     }
 

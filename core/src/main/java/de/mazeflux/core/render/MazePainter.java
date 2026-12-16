@@ -54,9 +54,10 @@ public final class MazePainter {
         int height = map.height() * tile + 2 * margin;
         float[] s = wallDistance(map, tile, margin, width, height);
 
-        Color face = new Color(Palette.BACKGROUND).lerp(wall, 0.42f);
+        Color face = new Color(Palette.BACKGROUND).lerp(wall, 0.6f);
         Color top = new Color(wall).lerp(Color.WHITE, 0.45f);
-        Color dark = new Color(Palette.BACKGROUND).lerp(wall, 0.12f);
+        Color dark = new Color(Palette.BACKGROUND).lerp(wall, 0.3f);
+        Color neon = new Color(wall).lerp(Color.WHITE, 0.5f);
         float bevel = BEVEL * tile;
         float shadowOffset = 0.09f * tile;
         int off = Math.max(1, Math.round(shadowOffset));
@@ -81,7 +82,7 @@ public final class MazePainter {
                     int sy = Math.max(0, y - off);
                     float cast = s[sy * width + sx];
                     float shadow = 0.55f * Painter.clamp01(0.5f - cast / (0.12f * tile));
-                    float bounce = 0.10f * (float) Math.exp(-Math.max(0f, d) / (0.3f * tile));
+                    float bounce = 0.22f * (float) Math.exp(-Math.max(0f, d) / (0.22f * tile));
                     over(rgba, wall.r, wall.g, wall.b, bounce);
                     over(rgba, 0f, 0f, 0.02f, shadow);
                 }
@@ -119,6 +120,12 @@ public final class MazePainter {
                     r += (1f - r) * rim * 0.5f;
                     g += (1f - g) * rim * 0.5f;
                     b += (1f - b) * rim * 0.5f;
+                    // A bright line along every edge gives the blocks an arcade glow.
+                    float line = Painter.clamp01(1.5f - depth / Math.max(1f, 0.035f * tile))
+                            * 0.75f;
+                    r += (neon.r - r) * line;
+                    g += (neon.g - g) * line;
+                    b += (neon.b - b) * line;
                     over(rgba, r, g, b, cover);
                 }
                 float a = Painter.clamp01(rgba[3]);

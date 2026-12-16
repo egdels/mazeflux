@@ -47,18 +47,20 @@ präziser Fehlermeldung ab, wenn eine der folgenden Regeln verletzt ist:
 
 Der Spieler betritt Torkacheln (`=`) nie. Die Simulation erkennt den
 Zwinger als die höchstens 40 Kacheln große Fläche direkt unter dem
-Tor; Gegner, die dort starten, werden nacheinander freigelassen, ein
+Tor (wo das Tor liegt, ist gleich; Jäger verlassen den Zwinger über
+die Kachel direkt über dem Tor); Gegner, die dort starten, werden nacheinander freigelassen, ein
 Gegnerstart außerhalb (z. B. direkt über dem Tor) ist sofort aktiv.
 Ein Level ohne Tor ist erlaubt, hat dann aber keinen Zwinger.
 
 Die Ziffern legen nur Startplätze und ihre Reihenfolge fest, nicht
 den Jägertyp. Welcher Jäger an Startplatz *n* steht, entscheidet die
 Simulation je Level (`DifficultySettings.roster`, siehe
-`docs/GAMEPLAY_RULES.md`): normalerweise der *n*-te Typ, in Level 1
-`BRUTE` und `DRIFTER`. Ab Level 11 spielen immer vier Jäger; hat das
-Labyrinth weniger Startplätze, kommen die übrigen auf freie Kacheln
-des Zwingers (bevorzugt zwei Kacheln rechts der Mitte, dann die Mitte,
-dann links davon).
+`docs/GAMEPLAY_RULES.md`): Level 1 `BRUTE` und `DRIFTER`, Level 2
+zusätzlich `DART`, ab Level 3 alle vier; Startplatz 1 bekommt immer
+den `BRUTE`. Hat das Labyrinth weniger Startplätze als Jäger, kommen
+die übrigen auf freie Kacheln des Zwingers (bevorzugt zwei Kacheln
+rechts der Mitte, dann die Mitte, dann links davon); überzählige
+Startplätze bleiben leer.
 
 ## Validator
 
@@ -66,8 +68,10 @@ Der Test `de.mazeflux.core.level.AssetLevelValidationTest` prüft bei
 jedem Testlauf (`./gradlew :core:test`) alle Leveldateien in
 `assets/levels/` gegen diese Regeln. Zusätzlich verlangt er für die
 mitgelieferten Level, dass jeder Gegnerstart mindestens 6 Kacheln
-Laufweg vom Spielerstart entfernt liegt und keine Sackgasse tiefer als
-2 Kacheln ist. `LevelSolvabilityTest` verlangt genau zehn fortlaufend
+Laufweg vom Spielerstart entfernt liegt, keine Sackgasse tiefer als
+2 Kacheln ist, kein Gang mehr als 7 Schritte ohne Kreuzung läuft und
+sich die Level in Zwinger, Tunnelreihe, Spielerstart und Lage der
+Energiekugeln unterscheiden. `LevelSolvabilityTest` verlangt genau zehn fortlaufend
 nummerierte Level, erreichbare Punkte und Energiekugeln, eine nicht
 fallende Gegneranzahl und alle vier Gegner im letzten Level.
 
@@ -83,15 +87,18 @@ python3 tools/mazegen.py --write   # nach assets/levels/ schreiben
 Das Labyrinth ist ein Gitter: Gänge laufen entlang der ungeraden
 Zeilen und Spalten. Ausgehend vom vollständigen Gitter schließt der
 Generator zufällig Verbindungen, hält das Labyrinth dabei
-spiegelsymmetrisch, zusammenhängend und frei von Sackgassen. In der
-Mitte liegt der Zwinger mit Tor, auf Wunsch verbindet ein Tunnelpaar
-in der mittleren Zeile den linken und rechten Rand. Je Level probiert
-er 300 Varianten und wählt die mit etwa 30 Kreuzungen, ohne lange
-Gänge ohne Abzweig und ohne Brücken: Kein Teil des Labyrinths darf nur
-über einen einzigen Gang erreichbar sein, sonst könnten die Jäger ihn
-von einer Seite abriegeln. Seed, Anteil geschlossener Verbindungen, Tunnel
-und Gegneranzahl je Level stehen in der Liste `LEVELS`; gleiche Werte
-ergeben immer dieselben Level.
+spiegelsymmetrisch, zusammenhängend und frei von Sackgassen, und kein
+Gang darf mehr als 7 Schritte von einer Kreuzung zur nächsten laufen.
+Auf der Mittelachse liegt der Zwinger mit Tor oben; Höhe, Breite und
+Lage wechseln je Level. Auf Wunsch verbindet ein Tunnelpaar in einer
+beliebigen ungeraden Zeile den linken und rechten Rand. Je Level
+probiert er 150 Varianten und wählt die mit etwa 30 Kreuzungen und
+ohne Brücken: Kein Teil des Labyrinths darf nur über einen einzigen
+Gang erreichbar sein, sonst könnten die Jäger ihn von einer Seite
+abriegeln. Seed, Anteil geschlossener Verbindungen, Zwinger,
+Tunnelreihe, Spielerstart, Plätze der Energiekugeln und Gegneranzahl
+je Level stehen in der Liste `LEVELS`, geordnet nach gemessener
+Schwierigkeit; gleiche Werte ergeben immer dieselben Level.
 
 ## Beispiel
 
@@ -99,30 +106,30 @@ Level 1 (15×27, zwei Gegner, Tunnel):
 
 ```text
 ###############
-#o..#.....#..o#
-#.#.#.###.#.#.#
-#.#.#.....#.#.#
-#.#.#.###.#.#.#
-#.#.........#.#
-#.#####.#####.#
-#.....#.#.....#
-#.###.#.#.###.#
-#...#.....#...#
-#.#.#######.#.#
-#.#....1....#.#
-#.#.###=###.#.#
-T___#2____#___T
+#.............#
+#.###.###.###.#
+#.....###.....#
 #.#.#######.#.#
 #.#.........#.#
 #.#.###.###.#.#
-#.#...#.#...#.#
+#o#.#.....#.#o#
+#.#.#.#.#.#.#.#
+#.....#.#.....#
+#.#####.#####.#
+#.#....1....#.#
+#.#.###=###.#.#
+#...#2____#...#
+###.#######.###
+#.............#
 #.###.#.#.###.#
+#.....#.#.....#
+#.#####.#####.#
 #...#..P..#...#
 ###.#.###.#.###
+T___#.....#___T
+###.###.###.###
 #...#.....#...#
-#.###########.#
-#.............#
-#.###.###.###.#
-#o....###....o#
+#.#.#.###.#.#.#
+#....o###o....#
 ###############
 ```

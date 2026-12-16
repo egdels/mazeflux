@@ -29,7 +29,19 @@ public final class SafeInsets {
         if (Gdx.graphics == null) {
             return NONE;
         }
-        return new SafeInsets(Gdx.graphics.getSafeInsetLeft(), Gdx.graphics.getSafeInsetTop(),
-                Gdx.graphics.getSafeInsetRight(), Gdx.graphics.getSafeInsetBottom());
+        int left = Gdx.graphics.getSafeInsetLeft();
+        int top = Gdx.graphics.getSafeInsetTop();
+        int right = Gdx.graphics.getSafeInsetRight();
+        int bottom = Gdx.graphics.getSafeInsetBottom();
+        // Reuse the last object while the insets stay the same (every frame).
+        SafeInsets last = lastInsets;
+        if (last == null || last.left != left || last.top != top || last.right != right
+                || last.bottom != bottom) {
+            last = new SafeInsets(left, top, right, bottom);
+            lastInsets = last;
+        }
+        return last;
     }
+
+    private static SafeInsets lastInsets;
 }

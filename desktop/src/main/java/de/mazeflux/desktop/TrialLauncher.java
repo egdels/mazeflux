@@ -32,7 +32,8 @@ import de.mazeflux.core.sim.Direction;
  * {@code --auto M} (the computer plays with caution margin M),
  * {@code --seed S}, {@code --shots t1,t2,...} (seconds of game time),
  * {@code --steer t:DIR,...} (direction wishes at given seconds) and
- * {@code --tap t:X:Y,...} (taps at pixel positions, origin top left).
+ * {@code --tap t:X:Y[:HOLD],...} (taps at pixel positions, origin top left; the
+ * finger is lifted after HOLD seconds, default 0.1).
  */
 public final class TrialLauncher {
 
@@ -50,6 +51,15 @@ public final class TrialLauncher {
         config.setResizable(false);
         config.setForegroundFPS(0);
         config.useVsync(false);
+        // Every run starts with fresh progress and an empty best list, so
+        // screenshots do not depend on earlier runs.
+        java.io.File prefs = new java.io.File(System.getProperty("user.home"), ".mazeflux-trial");
+        java.io.File[] old = prefs.listFiles();
+        if (old != null) {
+            for (java.io.File file : old) {
+                file.delete();
+            }
+        }
         config.setPreferencesConfig(".mazeflux-trial", com.badlogic.gdx.Files.FileType.External);
         new Lwjgl3Application(new TrialGame(options), config);
     }
@@ -113,8 +123,9 @@ public final class TrialLauncher {
                     case "--tap":
                         for (String s : value.split(",")) {
                             String[] parts = s.split(":");
+                            float hold = parts.length > 3 ? Float.parseFloat(parts[3]) : 0.1f;
                             o.taps.add(new float[] {Float.parseFloat(parts[0]),
-                                Float.parseFloat(parts[1]), Float.parseFloat(parts[2])});
+                                Float.parseFloat(parts[1]), Float.parseFloat(parts[2]), hold});
                         }
                         break;
                     default:
@@ -164,6 +175,8 @@ public final class TrialLauncher {
             return options.seed;
         }
 
+        private final List<float[]> pendingUps = new ArrayList<>();
+
         @Override
         public void render() {
             Screen screen = getScreen();
@@ -180,10 +193,21 @@ public final class TrialLauncher {
                 int x = Math.round(tap[1]);
                 int y = Math.round(tap[2]);
                 if (Gdx.input.getInputProcessor() != null) {
+                    // Finger down now, up after the hold time: like a real
+                    // tap, press and release fall into different frames.
                     Gdx.input.getInputProcessor().touchDown(x, y, 0, 0);
-                    Gdx.input.getInputProcessor().touchUp(x, y, 0, 0);
+                    pendingUps.add(new float[] {time + tap[3], x, y});
                 }
                 tapIndex++;
+            }
+            for (int i = pendingUps.size() - 1; i >= 0; i--) {
+                float[] up = pendingUps.get(i);
+                if (up[0] <= time) {
+                    pendingUps.remove(i);
+                    if (Gdx.input.getInputProcessor() != null) {
+                        Gdx.input.getInputProcessor().touchUp((int) up[1], (int) up[2], 0, 0);
+                    }
+                }
             }
             // A tap may have switched screens: render the current one.
             screen = getScreen();

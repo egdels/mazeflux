@@ -40,6 +40,8 @@ public final class Effects {
 
     private final List<Particle> particles = new ArrayList<>();
     private final List<Popup> popups = new ArrayList<>();
+    /** Finished particles, reused so effects do not allocate while playing. */
+    private final List<Particle> free = new ArrayList<>();
     private final Random random = new Random(7);
     private float shake;
     private float flash;
@@ -51,6 +53,7 @@ public final class Effects {
             p.age += delta;
             if (p.age >= p.life) {
                 it.remove();
+                free.add(p);
                 continue;
             }
             p.x += p.vx * delta;
@@ -85,7 +88,7 @@ public final class Effects {
         for (int i = 0; i < count; i++) {
             double angle = Math.PI * 2 * i / count + random.nextFloat() * 0.3;
             float s = speed * (0.6f + random.nextFloat() * 0.6f);
-            Particle p = new Particle();
+            Particle p = obtain();
             p.x = x;
             p.y = y;
             p.vx = (float) Math.cos(angle) * s;
@@ -103,7 +106,7 @@ public final class Effects {
                        Art.Sprite sprite, boolean additive) {
         double angle = random.nextFloat() * Math.PI * 2;
         float s = speed * (0.5f + random.nextFloat());
-        Particle p = new Particle();
+        Particle p = obtain();
         p.x = x;
         p.y = y;
         p.vx = (float) Math.cos(angle) * s;
@@ -118,7 +121,7 @@ public final class Effects {
 
     /** A fading afterimage, e.g. behind the player at high flow. */
     public void trail(float x, float y, Color color, float size) {
-        Particle p = new Particle();
+        Particle p = obtain();
         p.x = x;
         p.y = y;
         p.life = 0.28f;
@@ -129,7 +132,21 @@ public final class Effects {
         particles.add(p);
     }
 
+    private Particle obtain() {
+        Particle p = free.isEmpty() ? new Particle() : free.remove(free.size() - 1);
+        p.age = 0f;
+        p.vx = 0f;
+        p.vy = 0f;
+        return p;
+    }
+
     public void popup(float x, float y, String text, Color color, float scale) {
+        // A new number near a young one goes above it instead of on top.
+        for (Popup other : popups) {
+            if (other.age < 0.5f && Math.abs(other.x - x) < 1.2f && Math.abs(other.y - y) < 0.7f) {
+                y = other.y - 0.75f;
+            }
+        }
         Popup p = new Popup();
         p.x = x;
         p.y = y;
@@ -151,6 +168,7 @@ public final class Effects {
     }
 
     public void clear() {
+        free.addAll(particles);
         particles.clear();
         popups.clear();
         shake = 0f;
