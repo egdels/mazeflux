@@ -68,6 +68,40 @@ public final class Brush {
         draw(sprite, x, y, size, size, 0f, color, alpha);
     }
 
+    /**
+     * Draws a horizontal pill (a box with round ends) centered at (x,y).
+     * Meant for opaque fills; overlapping parts would show with alpha.
+     */
+    public void pill(float x, float y, float width, float height, Color color, float alpha) {
+        float h = Math.min(height, width);
+        float middle = width - h;
+        if (middle > 0f) {
+            draw(Art.Sprite.SQUARE, x, y, middle + 1f, h, 0f, color, alpha);
+        }
+        draw(Art.Sprite.DISC, x - middle / 2f, y, h / Art.shapeFraction(), h / Art.shapeFraction(),
+                0f, color, alpha);
+        draw(Art.Sprite.DISC, x + middle / 2f, y, h / Art.shapeFraction(), h / Art.shapeFraction(),
+                0f, color, alpha);
+    }
+
+    /** Draws an opaque box with rounded corners of radius {@code r}, centered at (x,y). */
+    public void roundRect(float x, float y, float width, float height, float r, Color color,
+                          float alpha) {
+        r = Math.min(r, Math.min(width, height) / 2f);
+        draw(Art.Sprite.SQUARE, x, y, width - 2f * r + 1f, height, 0f, color, alpha);
+        draw(Art.Sprite.SQUARE, x - width / 2f + r / 2f, y, r + 0.5f, height - 2f * r + 1f, 0f,
+                color, alpha);
+        draw(Art.Sprite.SQUARE, x + width / 2f - r / 2f, y, r + 0.5f, height - 2f * r + 1f, 0f,
+                color, alpha);
+        float d = 2f * r / Art.shapeFraction();
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                draw(Art.Sprite.DISC, x + sx * (width / 2f - r), y + sy * (height / 2f - r), d, d,
+                        0f, color, alpha);
+            }
+        }
+    }
+
     /** Draws a sprite with additive blending, for light. */
     public void glow(Art.Sprite sprite, float x, float y, float width, float height,
                      float rotation, Color color, float alpha) {

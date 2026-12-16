@@ -366,8 +366,7 @@ public final class WorldRenderer implements Disposable {
             size *= 1f + 0.4f * Math.max(0f, 1f - (t - GameSimulation.READY_SECONDS + 0.5f) * 5f);
         }
         float width = brush.measure(font, text, size);
-        brush.draw(Art.Sprite.BROW, x, y, width + size * 2f, size * 2.3f, 0f,
-                Palette.BACKGROUND, 0.85f);
+        brush.pill(x, y, width + size * 2f, size * 2.3f, Palette.BACKGROUND, 1f);
         brush.text(font, text, x, y, size, go ? Palette.ACCENT : Palette.TEXT, 1f, 0);
     }
 

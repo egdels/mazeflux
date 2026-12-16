@@ -23,7 +23,12 @@ public final class MenuScreen extends TextMenuScreen {
 
     @Override
     protected String title() {
-        return MazeFluxGame.NAME;
+        return "MAZEFLUX";
+    }
+
+    @Override
+    protected boolean showParade() {
+        return true;
     }
 
     @Override

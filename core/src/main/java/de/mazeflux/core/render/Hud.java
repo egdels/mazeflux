@@ -93,13 +93,14 @@ public final class Hud {
         float x0 = centerX - total / 2f + segment / 2f;
         for (int i = 0; i < GameSimulation.MAX_FLOW; i++) {
             float x = x0 + i * (segment + gap);
-            brush.draw(Art.Sprite.BROW, x, y, segment, 7f * u, 0f, Palette.TEXT_DIM, 0.25f);
+            scratch.set(Palette.BACKGROUND).lerp(Palette.TEXT_DIM, 0.3f);
+            brush.pill(x, y, segment, 6f * u, scratch, 1f);
             float fill = i < flow ? 1f : (i == flow ? sim.flowProgress() : 0f);
             if (fill > 0f) {
                 scratch.set(Palette.PLAYER).lerp(Palette.ACCENT, i / 3f);
                 float w = segment * fill;
-                brush.draw(Art.Sprite.BROW, x - segment / 2f + w / 2f, y, w, 7f * u, 0f,
-                        scratch, i < flow ? 1f : 0.6f);
+                brush.pill(x - segment / 2f + Math.max(w, 6f * u) / 2f, y, Math.max(w, 6f * u),
+                        6f * u, scratch, 1f);
                 if (i < flow) {
                     brush.glow(Art.Sprite.GLOW, x, y, segment * 1.6f, scratch,
                             0.25f + 0.1f * (float) Math.sin(time * 8f + i));
@@ -136,49 +137,92 @@ public final class Hud {
         Rectangle play = layout.play;
         float cx = play.x + play.width / 2f;
         float cy = play.y + play.height / 2f;
-        float big = Math.min(play.width / 9f, 30f * layout.unit);
-        float small = big * 0.45f;
+        float big = Math.min(play.width / 10f, 26f * layout.unit);
+        float small = big * 0.42f;
         switch (sim.state()) {
             case PAUSED:
                 dim(layout, 0.6f);
-                banner(font, "PAUSE", cx, cy + big * 0.6f, big, Palette.TEXT);
-                brush.text(font, "Tippen zum Weiterspielen", cx, cy - big * 0.5f, small,
-                        Palette.TEXT, 1f, 0);
-                brush.text(font, "Zurück-Taste: Hauptmenü", cx, cy - big * 1.2f, small,
-                        Palette.TEXT_DIM, 1f, 0);
+                card(font, cx, cy, play.width,
+                        new Line("PAUSE", big, Palette.TEXT),
+                        new Line("Tippen zum Weiterspielen", small, Palette.TEXT),
+                        new Line("Zurück-Taste: Hauptmenü", small, Palette.TEXT_DIM));
                 break;
-            case LEVEL_CLEAR:
-                banner(font, "GESCHAFFT!", cx, cy, big * (1f + 0.04f * (float) Math.sin(time * 9f)),
-                        Palette.ACCENT);
+            case LEVEL_CLEAR: {
+                float pulse = 1f + 0.04f * (float) Math.sin(time * 9f);
+                card(font, cx, cy, play.width,
+                        new Line("GESCHAFFT!", big * pulse, Palette.ACCENT));
                 break;
-            case GAME_OVER:
+            }
+            case GAME_OVER: {
                 dim(layout, 0.55f);
-                banner(font, "SPIEL VORBEI", cx, cy + big * 1.1f, big, Palette.TEXT);
-                brush.text(font, String.valueOf(sim.score()), cx, cy, big * 0.9f, Palette.ACCENT,
-                        1f, 0);
-                if (newBest) {
-                    scratch.set(Palette.ACCENT).lerp(Color.WHITE,
-                            0.5f + 0.5f * (float) Math.sin(time * 8f));
-                    brush.text(font, "Neuer Rekord!", cx, cy - big * 0.8f, small * 1.2f,
-                            scratch, 1f, 0);
-                }
-                if (acceptsContinue) {
-                    brush.text(font, "Tippen: nochmal spielen", cx, cy - big * 1.7f, small,
-                            Palette.TEXT, 1f, 0);
-                    brush.text(font, "Zurück-Taste: Hauptmenü", cx, cy - big * 2.3f, small,
-                            Palette.TEXT_DIM, 1f, 0);
-                }
+                scratch.set(Palette.ACCENT).lerp(Color.WHITE,
+                        0.5f + 0.5f * (float) Math.sin(time * 8f));
+                Line record = newBest ? new Line("Neuer Rekord!", small * 1.2f, scratch) : null;
+                Line again = acceptsContinue
+                        ? new Line("Tippen: nochmal spielen", small, Palette.TEXT) : null;
+                Line menu = acceptsContinue
+                        ? new Line("Zurück-Taste: Hauptmenü", small, Palette.TEXT_DIM) : null;
+                card(font, cx, cy, play.width,
+                        new Line("SPIEL VORBEI", big, Palette.TEXT),
+                        new Line(String.valueOf(sim.score()), big * 0.9f, Palette.ACCENT),
+                        record, again, menu);
                 break;
+            }
             default:
                 break;
         }
     }
 
-    private void banner(BitmapFont font, String text, float x, float y, float size, Color color) {
-        float width = brush.measure(font, text, size);
-        brush.draw(Art.Sprite.BROW, x, y, width + size * 2.2f, size * 2.4f, 0f,
-                Palette.BACKGROUND, 0.72f);
-        brush.text(font, text, x, y, size, color, 1f, 0);
+    /** One line of a message card. */
+    private static final class Line {
+        final String text;
+        final float size;
+        final Color color;
+
+        Line(String text, float size, Color color) {
+            this.text = text;
+            this.size = size;
+            this.color = new Color(color);
+        }
+    }
+
+    /** Draws lines (null entries are skipped) centered on a dark card. */
+    private void card(BitmapFont font, float cx, float cy, float maxWidth, Line... lines) {
+        java.util.List<Line> shown = new java.util.ArrayList<>();
+        for (Line line : lines) {
+            if (line != null) {
+                shown.add(line);
+            }
+        }
+        float height = 0f;
+        float width = 0f;
+        for (int i = 0; i < shown.size(); i++) {
+            Line line = shown.get(i);
+            height += i == 0 ? line.size : gap(shown.get(i - 1), line);
+            width = Math.max(width, brush.measure(font, line.text, line.size));
+        }
+        float padding = shown.get(0).size * 1.1f;
+        float cardWidth = Math.min(maxWidth, width + 3f * padding);
+        float cardHeight = height + 2.2f * padding;
+        scratch.set(Palette.BACKGROUND).lerp(Palette.wall(1), 0.35f);
+        brush.roundRect(cx, cy, cardWidth, cardHeight, padding * 0.8f, scratch, 1f);
+        scratch.set(Palette.BACKGROUND).lerp(Palette.wall(1), 0.08f);
+        float edge = Math.max(2f, padding * 0.06f);
+        brush.roundRect(cx, cy, cardWidth - 2f * edge, cardHeight - 2f * edge,
+                padding * 0.8f - edge, scratch, 1f);
+        float y = cy + height / 2f - shown.get(0).size / 2f;
+        for (int i = 0; i < shown.size(); i++) {
+            Line line = shown.get(i);
+            if (i > 0) {
+                y -= gap(shown.get(i - 1), line);
+            }
+            brush.text(font, line.text, cx, y, line.size, line.color, 1f, 0);
+        }
+    }
+
+    /** @return distance between the centers of two lines */
+    private static float gap(Line above, Line below) {
+        return (above.size + below.size) * 1.1f;
     }
 
     private void dim(Layout layout, float alpha) {
