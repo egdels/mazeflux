@@ -438,8 +438,10 @@ public final class Hud {
      * boxes are set for hit tests).
      *
      * @param pressed the button being pressed, or null
+     * @param focused the button chosen with the keyboard, or null
      */
-    public void card(Card card, BitmapFont font, Color tint, float time, Button pressed) {
+    public void card(Card card, BitmapFont font, Color tint, float time, Button pressed,
+                     Button focused) {
         Rectangle play = layout.play;
         // Every size below scales with the unit: shrink it so a tall card
         // (with the figure on top) fits the play area, e.g. in landscape.
@@ -516,6 +518,12 @@ public final class Hud {
             if (button.primary) {
                 brush.glow(Art.Sprite.GLOW, cx, by, buttonW * 1.2f, buttonH * 2.2f, 0f,
                         Palette.ACCENT, 0.18f + 0.06f * (float) Math.sin(time * 4f));
+            }
+            if (button == focused) {
+                float ring = 4f * u;
+                brush.roundRect(cx, by, buttonW * s + 2f * ring, buttonH * s + 2f * ring,
+                        buttonH * s / 2f + ring, button.primary ? Palette.TEXT : Palette.ACCENT,
+                        1f);
             }
             Color label = brush.button(cx, by, buttonW * s, buttonH * s, buttonH * s / 2f, tint,
                     button.primary, true, u);

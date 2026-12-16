@@ -1,0 +1,15 @@
+name: WiX Toolset 3
+description: >-
+  jpackage of Java 17 makes the .msi with WiX 3. Not every Windows build computer has it, so it is
+  installed where it is missing.
+
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: |
+        if (Get-Command candle.exe -ErrorAction SilentlyContinue) { exit 0 }
+        choco install wixtoolset --version 3.14.1 --no-progress -y
+        $bin = Get-ChildItem "${env:ProgramFiles(x86)}" -Directory -Filter 'WiX Toolset v3*' |
+          Select-Object -First 1
+        "$($bin.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8

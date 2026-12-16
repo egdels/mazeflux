@@ -13,8 +13,16 @@ compileJava {
     options.encoding = 'UTF-8'
 }
 
+// The mazes, sounds and font go into the app's .jar: libGDX finds them on
+// the classpath, so the packages need no assets folder beside them.
+sourceSets.main.resources.srcDir rootProject.file('assets')
+
+// LWJGL on macOS needs the first thread for the window.
+def isMacHost = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('mac')
 application {
     mainClass = 'de.mazeflux.desktop.DesktopLauncher'
+    applicationDefaultJvmArgs = ['-XX:+UseSerialGC', '-XX:MaxRAMPercentage=50'] +
+            (isMacHost ? ['-XstartOnFirstThread'] : [])
 }
 
 dependencies {
@@ -27,10 +35,6 @@ dependencies {
 run {
     workingDir = rootProject.file('assets').path
     setIgnoreExitValue(true)
-    // Required for LWJGL3 on macOS
-    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
-        jvmArgs += '-XstartOnFirstThread'
-    }
 }
 
 // Automated trial run: hidden window, fixed frame time, screenshots.
@@ -48,3 +52,5 @@ tasks.register('trial', JavaExec) {
         args project.property('trial').toString().split(' ')
     }
 }
+
+apply from: 'packaging/packaging.gradle'

@@ -1,0 +1,296 @@
+// Builds the game with its own small Java runtime, for the system the build runs on:
+// ./gradlew :desktop:appImage   a folder (macOS: an .app) that runs where it is
+// ./gradlew :desktop:installer  .dmg, .msi or .deb; .msi needs the WiX Toolset, .deb needs fakeroot
+// ./gradlew :desktop:portable   Windows: a .zip to unpack anywhere, with MazeFlux.exe and
+//                               MazeFlux.bat; Linux: a .tar.gz of the same kind. Nothing to install.
+// ./gradlew :desktop:jars       one .zip with the game's .jar files for every system, for a Java 17
+//                               of one's own; started by MazeFlux.bat or mazeflux.sh
+//
+// libGDX and LWJGL bring the native libraries of every system inside their .jar files and unpack
+// the ones needed into a temporary folder at the start. The packages for one system leave out
+// LWJGL's natives for the others.
+import org.gradle.process.ExecOperations
+
+def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def isMac = os.contains('mac')
+def isWindows = os.contains('win')
+def exe = isWindows ? '.exe' : ''
+def jdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
+def work = layout.buildDirectory.dir('package')
+def appVersion = project.version.toString()
+def appArch = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? 'arm64' : 'x86_64'
+def system = isMac ? 'macos' : isWindows ? 'windows' : 'linux'
+def mainClass = project.application.mainClass.get()
+def javaOptions = project.application.applicationDefaultJvmArgs
+
+// The Java this is built with becomes part of the game, with whatever holes it has. To be raised
+// with every version of the game.
+def oldestJava = Runtime.Version.parse('17.0.17')
+
+// What the game needs of the JDK (jdeps --print-module-deps over all its .jar files).
+def modules = ['java.base', 'java.desktop', 'jdk.unsupported']
+
+// LWJGL's natives come as one .jar per system and processor: natives-windows, natives-linux-arm64,
+// natives-macos and so on. Only those for this system go into its package.
+def lwjglNatives = ~/^lwjgl(-[a-z]+)?-[0-9.]+-natives-([a-z]+)(-[a-z0-9]+)?\.jar$/
+def nativeSystem = isMac ? 'macos' : isWindows ? 'windows' : 'linux'
+def nativeArch = appArch == 'arm64' ? '-arm64' : ''
+def forThisSystem = { File jar ->
+    def found = lwjglNatives.matcher(jar.name)
+    if (!found.matches()) {
+        return true
+    }
+    // macOS: both kinds of processor in one package would need a universal .app; one each.
+    return found.group(2) == nativeSystem && (found.group(3) ?: '') == nativeArch
+}
+
+abstract class Executor {
+    @Inject
+    abstract ExecOperations getOperations()
+
+    void run(List<String> command) {
+        operations.exec { it.commandLine(command) }
+    }
+}
+
+abstract class FileTool {
+    @Inject
+    abstract FileSystemOperations getSystem()
+}
+
+// The .jar files for jpackage: the game's own and its libraries, without other systems' natives.
+def input = tasks.register('packageInput', Sync) {
+    from(tasks.named('jar'))
+    from(configurations.runtimeClasspath.filter(forThisSystem))
+    into(work.map { it.dir('input') })
+}
+
+def runtime = tasks.register('runtime') {
+    def execute = objects.newInstance(Executor)
+    def files = objects.newInstance(FileTool)
+    def own = [rootProject.file('LICENSE'), rootProject.file('THIRD-PARTY-NOTICES.md')]
+    inputs.files(own)
+    def out = work.map { it.dir('runtime') }
+    outputs.dir(out)
+    def java = javaToolchains.launcherFor(project.java.toolchain)
+            .map { it.metadata.javaRuntimeVersion }
+    inputs.property('java', java)
+    inputs.property('modules', modules)
+    doLast {
+        def found = Runtime.Version.parse(java.get().replaceFirst(/-LTS$/, ''))
+        if (found < oldestJava) {
+            throw new GradleException("The game would get Java $found, which is out of date. "
+                    + "Install JDK $oldestJava or newer and set it as the Java 17 toolchain.")
+        }
+        files.system.delete { it.delete(out) }
+        execute.run([
+            "${jdk.get()}/bin/jlink$exe".toString(),
+            '--add-modules', modules.join(','),
+            '--strip-debug', '--no-header-files', '--no-man-pages',
+            '--output', out.get().toString(),
+        ])
+        files.system.copy {
+            it.from(own)
+            it.into(out.get().dir('legal/mazeflux'))
+        }
+    }
+}
+
+def register = { String name, String type, String folder ->
+    tasks.register(name) {
+        group = 'distribution'
+        def execute = objects.newInstance(Executor)
+        def files = objects.newInstance(FileTool)
+        inputs.files(runtime, input)
+        inputs.dir('packaging')
+        def out = layout.buildDirectory.dir(folder)
+        outputs.dir(out)
+        def options = [
+            '--name', 'MazeFlux',
+            '--app-version', appVersion,
+            '--vendor', 'MazeFlux',
+            '--description', 'Maze chase: eat the dots, build flow, outrun four chasers',
+            '--copyright', 'GPL-3.0-or-later',
+            '--input', input.get().destinationDir.toString(),
+            '--main-jar', tasks.named('jar').get().archiveFileName.get(),
+            '--main-class', mainClass,
+            '--icon', file(isMac ? 'packaging/icon.icns'
+                    : isWindows ? 'packaging/icon.ico' : 'packaging/icon.png').toString(),
+        ]
+        javaOptions.each { options += ['--java-options', it] }
+        if (isMac) {
+            options += ['--mac-package-identifier', 'de.mazeflux.desktop',
+                        '--mac-app-category', 'public.app-category.arcade-games']
+        } else if (type == 'msi') {
+            // The same for every version, so that a new one replaces the old one.
+            options += ['--win-upgrade-uuid', '6B0C2F4E-3D71-4A8F-9E55-2C1B7A9D04E3',
+                        '--win-menu', '--win-menu-group', 'MazeFlux',
+                        '--win-shortcut', '--win-per-user-install']
+        } else if (type == 'deb') {
+            // With the window's class, so that the dock shows the icon.
+            options += ['--resource-dir', file('packaging/linux').toString()]
+            options += ['--license-file', rootProject.file('LICENSE').toString()]
+            options += ['--linux-package-name', 'mazeflux', '--linux-shortcut',
+                        '--linux-app-category', 'games',
+                        '--linux-menu-group', 'Game;ArcadeGame']
+        }
+        doLast {
+            files.system.delete { it.delete(out) }
+            execute.run(["${jdk.get()}/bin/jpackage$exe".toString(), '--type', type,
+                         '--runtime-image', runtime.get().outputs.files.singleFile.toString(),
+                         '--dest', out.get().toString()] + options)
+            if (type == 'dmg') { // there is one for each processor, and jpackage names both the same
+                def made = out.get().file("MazeFlux-${appVersion}.dmg").asFile
+                def named = out.get().file("MazeFlux-${appVersion}-macos-${appArch}.dmg").asFile
+                if (!made.renameTo(named)) {
+                    throw new GradleException("Cannot rename $made")
+                }
+            }
+        }
+    }
+}
+register('appImage', 'app-image', 'app')
+register('installer', isMac ? 'dmg' : isWindows ? 'msi' : 'deb', 'installer')
+
+// What is inside, for programs that look for known holes (CycloneDX). Put beside the package.
+def licenses = [
+    'com.badlogicgames.gdx'   : 'Apache-2.0',
+    'com.badlogicgames.jlayer': 'LGPL-2.1-only',
+    'org.jcraft'              : 'LGPL-2.0-or-later',
+    'org.lwjgl'               : 'BSD-3-Clause',
+]
+def parts = tasks.register('parts') {
+    def java = javaToolchains.launcherFor(project.java.toolchain)
+            .map { it.metadata.javaRuntimeVersion }
+    def libraries = configurations.runtimeClasspath.incoming.artifacts.resolvedArtifacts.map {
+        it.collect { artifact ->
+            def id = artifact.id.componentIdentifier
+            id instanceof ModuleComponentIdentifier
+                    ? [id.group, id.module, id.version, artifact.file.name] : null
+        }.findAll { it != null && forThisSystem(new File(it[3])) }.sort { it.join(':') }
+    }
+    inputs.property('java', java)
+    inputs.property('libraries', libraries)
+    def out = work.map { it.file("MazeFlux-$appVersion-$system-${appArch}.cdx.json") }
+    outputs.file(out)
+    doLast {
+        def components = [[type: 'library', name: 'OpenJDK', version: java.get(),
+                           purl: "pkg:generic/openjdk@${java.get().replace('+', '%2B')}".toString(),
+                           licenses: [[license: [id: 'GPL-2.0-with-classpath-exception']]]]]
+        libraries.get().each { group, module, version, fileName ->
+            def classifier = (fileName =~ /-(natives-[a-z0-9-]+)\.jar$/)
+            def purl = "pkg:maven/$group/$module@$version" +
+                    (classifier.find() ? "?classifier=${classifier.group(1)}" : '')
+            components << [type: 'library', group: group, name: module, version: version,
+                           purl: purl.toString(),
+                           licenses: [[license: [id: licenses[group] ?: 'NOASSERTION']]]]
+        }
+        components << [type: 'file', name: 'Lato-Regular.ttf', version: '1.0',
+                       licenses: [[license: [id: 'OFL-1.1']]]]
+        out.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+            bomFormat: 'CycloneDX', specVersion: '1.6', version: 1,
+            metadata: [component: [type: 'application', name: 'MazeFlux', version: appVersion,
+                                   licenses: [[license: [id: 'GPL-3.0-or-later']]]]],
+            components: components]))
+    }
+}
+tasks.named('installer') {
+    def list = parts
+    def target = layout.buildDirectory.dir('installer')
+    def copy = objects.newInstance(FileTool)
+    inputs.files(list)
+    doLast {
+        copy.system.copy {
+            it.from(list)
+            it.into(target)
+        }
+    }
+}
+
+// ---- Packages without installing
+
+// Where MazeFlux.exe may not be started, the same Java with the same options can be started by hand.
+def portableBat = tasks.register('portableBat') {
+    def out = work.map { it.file('portable/MazeFlux.bat') }
+    def jarName = tasks.named('jar').flatMap { it.archiveFileName }
+    inputs.property('options', javaOptions)
+    inputs.property('jar', jarName)
+    outputs.file(out)
+    doLast {
+        out.get().asFile.text = [
+            '@echo off',
+            'rem Starts MazeFlux with the Java that comes with it, for where MazeFlux.exe may not be started.',
+            "start \"\" \"%~dp0runtime\\bin\\javaw.exe\" ${javaOptions.join(' ')} -cp \"%~dp0app\\*\" $mainClass",
+            ''].join('\r\n')
+    }
+}
+if (isWindows) {
+    tasks.register('portable', Zip) {
+        group = 'distribution'
+        from(tasks.named('appImage'))
+        from(portableBat) { into 'MazeFlux' }
+        archiveFileName = "MazeFlux-$appVersion-windows-${appArch}.zip"
+        destinationDirectory = layout.buildDirectory.dir('portable')
+    }
+} else if (!isMac) {
+    tasks.register('portable', Tar) {
+        group = 'distribution'
+        from(tasks.named('appImage'))
+        compression = Compression.GZIP
+        archiveFileName = "MazeFlux-$appVersion-linux-${appArch}.tar.gz"
+        destinationDirectory = layout.buildDirectory.dir('portable')
+    }
+} else {
+    tasks.register('portable') { // a .dmg needs no installing anyway
+        group = 'distribution'
+        doLast { println 'On macOS the .dmg is already that.' }
+    }
+}
+
+// The game's .jar files for every system at once, for whoever has a Java 17 or newer.
+def starters = tasks.register('starters') {
+    def out = work.map { it.dir('starters') }
+    def options = javaOptions.findAll { it != '-XstartOnFirstThread' }
+    inputs.property('options', options)
+    outputs.dir(out)
+    doLast {
+        def folder = out.get().asFile
+        folder.mkdirs()
+        new File(folder, 'MazeFlux.bat').text = [
+            '@echo off',
+            'rem Starts MazeFlux with a Java 17 or newer: the one in JAVA_HOME, else the one on the PATH.',
+            'setlocal',
+            'set "java=javaw"',
+            'if defined JAVA_HOME set "java=%JAVA_HOME%\\bin\\javaw.exe"',
+            "start \"\" \"%java%\" ${options.join(' ')} -cp \"%~dp0lib\\*\" $mainClass",
+            ''].join('\r\n')
+        new File(folder, 'mazeflux.sh').text = [
+            '#!/bin/sh',
+            '# Starts MazeFlux with a Java 17 or newer: the one in JAVA_HOME, else the one on the PATH.',
+            'here=$(cd "$(dirname "$0")" && pwd)',
+            'java=${JAVA_HOME:+$JAVA_HOME/bin/}java',
+            '# LWJGL needs the first thread for the window on macOS.',
+            'case $(uname -s) in Darwin) mac=-XstartOnFirstThread;; *) mac=;; esac',
+            "exec \"\$java\" ${options.join(' ')} \$mac -cp \"\$here/lib/*\" $mainClass",
+            ''].join('\n')
+    }
+}
+tasks.register('jars', Zip) {
+    group = 'distribution'
+    def top = "MazeFlux-$appVersion"
+    into("$top/lib") {
+        from(tasks.named('jar'))
+        from(configurations.runtimeClasspath)
+    }
+    into(top) {
+        from(rootProject.file('LICENSE'))
+        from(rootProject.file('THIRD-PARTY-NOTICES.md'))
+    }
+    into(top) {
+        from(starters)
+        filePermissions { unix('rwxr-xr-x') }
+    }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    archiveFileName = "MazeFlux-$appVersion-jar.zip"
+    destinationDirectory = layout.buildDirectory.dir('jars')
+}

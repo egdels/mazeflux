@@ -76,6 +76,10 @@ public final class GameScreen extends ScreenAdapter {
     private Hud.Card card;
     private int cardKey;
     private Hud.Button pressedButton;
+    /** The card button chosen with the keyboard, -1 until a key is used. */
+    private int keyFocus = -1;
+    /** The state the keyboard focus belongs to; another state clears it. */
+    private GameState keyFocusState;
     private float time;
     private boolean scoreSubmitted;
     private boolean newBest;
@@ -112,6 +116,7 @@ public final class GameScreen extends ScreenAdapter {
         Gdx.input.setInputProcessor(new InputMultiplexer(
                 new BackHandler(),
                 new CardInput(),
+                new CardKeys(),
                 new KeyboardController(this::requestDirection, this::onMenuKey),
                 new SwipeInput(this::requestDirection, this::onTap)));
     }
@@ -401,7 +406,13 @@ public final class GameScreen extends ScreenAdapter {
             card = buildCard(state);
             cardKey = key;
         }
-        hud.card(card, font, tint, time, pressedButton);
+        if (keyFocusState != state) {
+            keyFocus = -1;
+            keyFocusState = state;
+        }
+        Hud.Button focused = keyFocus >= 0 && keyFocus < card.buttons().size()
+                ? card.buttons().get(keyFocus) : null;
+        hud.card(card, font, tint, time, pressedButton, focused);
     }
 
     /** @return a value that changes whenever the card for this state must change */
@@ -619,6 +630,65 @@ public final class GameScreen extends ScreenAdapter {
                 perform(hit.action);
             }
             return true;
+        }
+    }
+
+    /**
+     * @return the button index the keyboard moves to: from no focus to the
+     *         primary button, else {@code step} on, wrapping around
+     */
+    static int moveKeyFocus(int current, int count, int primary, int step) {
+        if (count <= 0) {
+            return -1;
+        }
+        if (current < 0 || current >= count) {
+            return Math.max(0, primary);
+        }
+        return Math.floorMod(current + step, count);
+    }
+
+    /**
+     * Keyboard on a card with buttons: the cursor keys (or WASD) move a
+     * highlight between the buttons, Enter or Space presses the one
+     * highlighted (the primary one before any key moved). Enter also goes
+     * on from the level-clear card, as Space does.
+     */
+    private final class CardKeys extends InputAdapter {
+
+        @Override
+        public boolean keyDown(int keycode) {
+            boolean enter = keycode == Input.Keys.ENTER || keycode == Input.Keys.NUMPAD_ENTER;
+            if (card == null || card.buttons().isEmpty()
+                    || !acceptsContinue(simulation.state(), simulation.stateTime())) {
+                if (enter && simulation.state() == GameState.LEVEL_CLEAR) {
+                    onMenuKey();
+                    return true;
+                }
+                return false;
+            }
+            List<Hud.Button> buttons = card.buttons();
+            int primary = 0;
+            for (int i = 0; i < buttons.size(); i++) {
+                if (buttons.get(i).primary) {
+                    primary = i;
+                    break;
+                }
+            }
+            Direction direction = KeyboardController.directionForKey(keycode);
+            if (direction != null) {
+                int step = direction == Direction.UP || direction == Direction.LEFT ? -1 : 1;
+                keyFocusState = simulation.state();
+                keyFocus = moveKeyFocus(keyFocus, buttons.size(), primary, keyFocus < 0 ? 0 : step);
+                game.sounds().play(SoundEffect.MENU, 1.2f, 0.4f);
+                return true;
+            }
+            if (enter || keycode == Input.Keys.SPACE) {
+                int chosen = keyFocus >= 0 && keyFocus < buttons.size() ? keyFocus : primary;
+                game.sounds().play(SoundEffect.MENU);
+                perform(buttons.get(chosen).action);
+                return true;
+            }
+            return false;
         }
     }
 

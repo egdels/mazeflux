@@ -6,10 +6,10 @@ import com.badlogic.gdx.InputAdapter;
 import de.mazeflux.core.sim.Direction;
 
 /**
- * Desktop keyboard controls: arrow keys or WASD produce direction
- * wishes, P, Escape or Space trigger the menu action (pause/continue).
- * Used for development and debugging; Android is the release target
- * and uses {@link SwipeDirectionListener}.
+ * Keyboard controls on the desktop (and on Android devices with a
+ * keyboard): the cursor keys or WASD produce direction wishes; P, Escape
+ * or Space trigger the menu action (pause/continue). Touch screens use
+ * {@link SwipeInput}.
  */
 public final class KeyboardController extends InputAdapter {
 
@@ -51,7 +51,7 @@ public final class KeyboardController extends InputAdapter {
     }
 
     /** @return the direction mapped to the given key, or null if unmapped */
-    static Direction directionForKey(int keycode) {
+    public static Direction directionForKey(int keycode) {
         switch (keycode) {
             case Input.Keys.UP:
             case Input.Keys.W:

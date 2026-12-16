@@ -12,3 +12,6 @@ android/libs/
 .idea/
 *.iml
 .DS_Store
+
+# The original brief stays local and is not published
+docs/konzept.md

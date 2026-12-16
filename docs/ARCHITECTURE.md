@@ -9,7 +9,7 @@ architectural decisions of MazeFlux.
 |-----------|----------------------------------------------------------------|
 | `core`    | All game logic, rendering and screens, platform-independent    |
 | `android` | Only the Android entry point and platform integration          |
-| `desktop` | Desktop entry point for development (`DesktopLauncher`) and automated trial runs (`TrialLauncher`) |
+| `desktop` | The desktop game (`DesktopLauncher`, landscape window, keyboard), its packages (`packaging/packaging.gradle`: jlink runtime, jpackage installers, portable and jar packages) and automated trial runs (`TrialLauncher`) |
 | `assets`  | Shared runtime assets (levels, sounds, font)                   |
 | `tools`   | Python scripts that generate the mazes (`mazegen.py`) and sounds (`sfxgen.py`) |
 

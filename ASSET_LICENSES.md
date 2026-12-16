@@ -8,7 +8,7 @@ this file. Assets of unclear origin are not allowed.
 
 | Asset | Path | Source | Author | License |
 |-------|------|--------|--------|---------|
-| App icon (adaptive) | `android/src/main/res/drawable/ic_launcher_foreground.xml` | self-made | MazeFlux project | GPL-3.0-or-later |
+| App icon (Android adaptive layers incl. monochrome, desktop icons, store icon and feature graphic) | `android/src/main/res/mipmap-*/`, `desktop/packaging/icon.*`, `desktop/src/main/resources/icons/`, `fastlane/metadata/android/*/images/{icon,featureGraphic}.png` | self-drawn with `tools/Icon.java` | MazeFlux project | GPL-3.0-or-later |
 | Level files 1–10 | `assets/levels/level01.txt` to `level10.txt` | self-generated with `tools/mazegen.py` | MazeFlux project | GPL-3.0-or-later |
 | Sound effect: dot eaten | `assets/sounds/dot.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
 | Sound effect: energy orb | `assets/sounds/orb.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |

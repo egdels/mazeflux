@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
@@ -33,7 +34,9 @@ import de.mazeflux.core.sim.Direction;
  * {@code --seed S}, {@code --shots t1,t2,...} (seconds of game time),
  * {@code --steer t:DIR,...} (direction wishes at given seconds) and
  * {@code --tap t:X:Y[:HOLD],...} (taps at pixel positions, origin top left; the
- * finger is lifted after HOLD seconds, default 0.1).
+ * finger is lifted after HOLD seconds, default 0.1) and {@code --key t:NAME,...}
+ * (key presses at given seconds, names as libGDX writes them: Up, Down,
+ * Left, Right, Space, Enter, Escape, P).
  */
 public final class TrialLauncher {
 
@@ -77,6 +80,8 @@ public final class TrialLauncher {
         final List<Float> steerTimes = new ArrayList<>();
         final List<Direction> steerDirections = new ArrayList<>();
         final List<float[]> taps = new ArrayList<>();
+        final List<Float> keyTimes = new ArrayList<>();
+        final List<Integer> keyCodes = new ArrayList<>();
 
         static Options parse(String[] args) {
             Options o = new Options();
@@ -128,6 +133,17 @@ public final class TrialLauncher {
                                 Float.parseFloat(parts[1]), Float.parseFloat(parts[2]), hold});
                         }
                         break;
+                    case "--key":
+                        for (String s : value.split(",")) {
+                            String[] parts = s.split(":");
+                            int code = Input.Keys.valueOf(parts[1]);
+                            if (code < 0) {
+                                throw new IllegalArgumentException("unknown key " + parts[1]);
+                            }
+                            o.keyTimes.add(Float.parseFloat(parts[0]));
+                            o.keyCodes.add(code);
+                        }
+                        break;
                     default:
                         throw new IllegalArgumentException("unknown option " + args[i]);
                 }
@@ -151,6 +167,7 @@ public final class TrialLauncher {
         private int shotIndex;
         private int steerIndex;
         private int tapIndex;
+        private int keyIndex;
 
         TrialGame(Options options) {
             this.options = options;
@@ -199,6 +216,14 @@ public final class TrialLauncher {
                     pendingUps.add(new float[] {time + tap[3], x, y});
                 }
                 tapIndex++;
+            }
+            while (keyIndex < options.keyTimes.size() && options.keyTimes.get(keyIndex) <= time) {
+                if (Gdx.input.getInputProcessor() != null) {
+                    int code = options.keyCodes.get(keyIndex);
+                    Gdx.input.getInputProcessor().keyDown(code);
+                    Gdx.input.getInputProcessor().keyUp(code);
+                }
+                keyIndex++;
             }
             for (int i = pendingUps.size() - 1; i >= 0; i--) {
                 float[] up = pendingUps.get(i);

@@ -6,6 +6,31 @@ format is based on
 
 ## [Unreleased]
 
+### Added (desktop release and icon)
+
+* New app icon, drawn by `tools/Icon.java`: Flux in a neon maze bend
+  with dots. Android gets adaptive layers in every density with a
+  monochrome layer (a silhouette with the face cut out) for themed
+  icons; the desktop gets PNG, ICO, ICNS and window icons; the store
+  gets a new icon and feature graphic
+* The desktop is now a release target: the window opens in landscape
+  (`--portrait` imitates a phone), the assets are inside the .jar,
+  progress is kept in `~/.mazeflux`
+* Keyboard on the cards: the cursor keys (or WASD) choose a button on
+  the pause and game-over cards, Enter or Space presses it; Enter also
+  goes on from "Geschafft!" (cleared!)
+* Desktop packages: own Java runtime
+  (jlink), `.dmg`, `.msi` and `.deb` (jpackage), portable `.zip` and
+  `.tar.gz`, one `.jar` package for every system, a CycloneDX list
+  beside each installer, `THIRD-PARTY-NOTICES.md`
+* GitHub workflows: build and test on Windows, Linux (x86_64, arm64)
+  and macOS (arm64, x86_64); a version tag makes a release with all
+  packages, checksums and a proof of origin, the APK signed in a job of
+  its own; the version lives in `gradle.properties` (`appVersion`)
+* Trial runs take key presses (`--key t:NAME`)
+* `docs/konzept.md` (the original brief) is no longer part of the
+  repository
+
 ### Changed (rebuild)
 
 Game logic, graphics, mazes and sounds were rebuilt from scratch. The

@@ -6,7 +6,7 @@
 > review of the new version is still pending.
 
 This document summarizes the final review according to session 8 of
-the implementation brief (`docs/konzept.md`).
+the implementation brief (not published).
 
 ## 1. Test run
 

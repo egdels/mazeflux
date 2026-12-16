@@ -15,9 +15,9 @@ class VersionTest {
 
     @Test
     void theAboutPageShowsTheBuildVersion() throws IOException {
-        Path build = Paths.get("..", "build.gradle");
-        String text = new String(Files.readAllBytes(build), StandardCharsets.UTF_8);
-        assertTrue(text.contains("version = '" + MazeFluxGame.VERSION + "'"),
-                "build.gradle and MazeFluxGame.VERSION differ");
+        Path properties = Paths.get("..", "gradle.properties");
+        String text = new String(Files.readAllBytes(properties), StandardCharsets.UTF_8);
+        assertTrue(text.contains("\nappVersion=" + MazeFluxGame.VERSION + "\n"),
+                "appVersion in gradle.properties and MazeFluxGame.VERSION differ");
     }
 }

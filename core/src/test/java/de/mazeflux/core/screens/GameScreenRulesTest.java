@@ -59,4 +59,18 @@ class GameScreenRulesTest {
         assertFalse(GameScreen.movesOnFromClear(true, GameState.LEVEL_CLEAR, 0.5f));
         assertFalse(GameScreen.movesOnFromClear(true, GameState.RUNNING, late));
     }
+
+    @Test
+    void theFirstKeyOnACardChoosesThePrimaryButton() {
+        assertEquals(2, GameScreen.moveKeyFocus(-1, 3, 2, 1));
+        assertEquals(0, GameScreen.moveKeyFocus(-1, 3, -1, 1));
+    }
+
+    @Test
+    void theKeyboardFocusWrapsAroundTheButtons() {
+        assertEquals(1, GameScreen.moveKeyFocus(0, 4, 0, 1));
+        assertEquals(0, GameScreen.moveKeyFocus(3, 4, 0, 1));
+        assertEquals(3, GameScreen.moveKeyFocus(0, 4, 0, -1));
+        assertEquals(-1, GameScreen.moveKeyFocus(0, 0, 0, 1));
+    }
 }
