@@ -9,17 +9,28 @@ sind daraus abgeleitet.
 ## Ziel
 
 Der Spieler (eine runde grüne Leuchtfigur) frisst alle Punkte eines
-Labyrinths, um das Level abzuschließen. Vier Jäger versuchen, ihn zu
-berühren. Energiekugeln drehen den Spieß für kurze Zeit um.
+Labyrinths, um das Level abzuschließen. Jäger versuchen, ihn zu
+berühren: in Level 1 zwei, in Level 2 drei, ab Level 3 vier. Energiekugeln drehen den Spieß für kurze Zeit um.
 
 Ein Lauf geht ohne Unterbrechung von Level zu Level: Nach
 „GESCHAFFT!“ zeigt eine Karte 3,0 s lang das Ergebnis (ein Tipp
 überspringt sie, frühestens nach 1 s), dann beginnt das nächste Level
 mit seinem Countdown; Punkte und Leben werden übernommen. Nach dem
 zehnten Labyrinth wiederholen sich die Labyrinthe, und die
-Schwierigkeit steigt langsam bis Level 16 weiter und bleibt danach
-gleich. Nach einem Game-over startet ein Tipp das aktuelle Level
-neu, mit 3 Leben und 0 Punkten.
+Schwierigkeit steigt langsam bis Level 16 weiter. Jede Runde durch die
+Labyrinthe bringt Neues (`LevelVariants`, `DifficultySettings`): In
+der zweiten Runde (Level 11–20, ebenso 31–40 usw.) sind die Labyrinthe
+von oben nach unten gespiegelt (der Zwinger behält sein Tor oben, der
+Spieler startet weiter unten) und der `DRIFTER` sieht 12 statt 9
+Kacheln weit; es gibt nur noch zwei Scatter-Phasen. Ab der dritten
+Runde (ab Level 21) liegen nur noch zwei Energiekugeln aus (die übrigen
+Plätze tragen normale Punkte), der `DART` schaut 6 statt 4 Kacheln
+voraus, und es gibt nur noch die erste Scatter-Phase.
+
+Nach einem Game-over bietet die Karte „Nochmal ab Level N“: Das startet
+dieses Level mit 3 Leben und 0 Punkten. „Level neu starten“ in der
+Pausenkarte beginnt das Level von vorn, mit den Leben, die man gerade
+hat, und dem Punktestand vom Beginn des Levels.
 
 ## Simulation
 
@@ -108,7 +119,7 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
 | `BRUTE` | roter Kasten mit Augenbrauen | läuft auf dem kürzesten Weg (Breitensuche) auf den Spieler zu |
 | `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 4 Kacheln voraus) und schneidet ihm den Weg ab (`Enemy.isCuttingOff()`); ist er höchstens 3 Schritte Laufweg entfernt, läuft er direkt auf ihn zu |
 | `PINCER` | bernsteinfarbene Krabbe | zielt auf den Punkt gegenüber dem nächsten anderen jagenden Jäger, gespiegelt am Spieler; zwei Jäger bilden so eine Zange |
-| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, nie hinter seinem Rücken), holt er 0,25 s Anlauf und stürmt dann mit 130 % seines Tempos auf ihn zu, höchstens aber mit 98 % des Spielertempos |
+| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, nie hinter seinem Rücken), holt er Anlauf (0,4 s in Level 1–3, danach 0,25 s) und stürmt dann auf ihn zu: mit 110 % seines Tempos in Level 1, je Level 4 Prozentpunkte mehr bis 130 % ab Level 6, höchstens aber mit 98 % des Spielertempos |
 
 * Jäger entscheiden nur an Kachelmitten über die nächste Kachel und
   kehren nie von sich aus um. Bei einem Wechsel zwischen Scatter und
@@ -120,15 +131,19 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
   dem kürzesten Weg zu ihm: Es gibt kein sicheres Versteck.
 * **Endspurt:** Sind nur noch 20 Punkte übrig, jagt der `BRUTE`
   (`GameSimulation.isHunting()`): Er macht keine Scatter-Phasen mehr
-  mit und ist 8 % schneller, höchstens aber 97 % des Spielertempos.
+  mit und ist 0,15 Kacheln/s schneller als die anderen Jäger, höchstens
+  aber 98 % des Spielertempos (`DifficultySettings.huntingSpeed()`).
   Nach einem Lebensverlust setzt die Jagd erst nach 4 s Spielzeit
   wieder ein. Für den Spieler gilt im Endspurt (siehe auch „Flow“):
   * Jeder der letzten 20 Punkte bringt pauschal 50 Punkte, unabhängig
     vom Flow.
   * Er läuft mindestens so schnell wie auf Flow-Stufe 2 (5,6 Kacheln/s).
   * Punkte in einer Nachbarkachel nimmt er im Vorbeilaufen mit, sobald
-    er höchstens 1 Kachel von ihnen entfernt ist, etwa den ersten
+    er höchstens 1,06 Kacheln von ihnen entfernt ist, etwa den ersten
     Punkt eines Seitengangs beim Überqueren der Kreuzung.
+  * Mit einem Punkt frisst er auch die folgenden Punkte desselben
+    Gangstücks (auch um Ecken) bis zur nächsten Kreuzung, deren Punkt
+    noch dazugehört; Tunnel unterbrechen das.
 * **Wellen:** Die Jäger wechseln zwischen Scatter (jeder zieht sich in
   seine Ecke zurück) und Chase (Jagd). Es gibt vier Wellen aus Scatter
   und Chase; danach jagen sie dauerhaft. Die Wellenuhr steht still,
@@ -171,6 +186,8 @@ Punkte ohne Pause zu fressen baut *Flow* auf:
   Endspurt pauschal 50).
 * Jede Flow-Stufe macht den Spieler 6 % schneller (bis 6,2
   Kacheln/s).
+* Auf den Kacheln eines Tunnels (ohne Punkte) läuft die Flow-Uhr
+  nicht weiter.
 * Vergehen 0,7 s ohne gefressenen Punkt, geht eine Flow-Stufe verloren
   (nicht der ganze Flow), und das nächste Zeitfenster von 0,7 s
   beginnt; von Stufe 4 bis 0 dauert es also 2,8 s. Jeden Verlust meldet
@@ -188,10 +205,12 @@ Punkte ohne Pause zu fressen baut *Flow* auf:
 Nach 35 % und nach 75 % der gefressenen Punkte erscheint ein
 Edelstein und bleibt 9 s liegen. Er bringt bis Level 3 1000 Punkte,
 danach 200 mehr je Level, höchstens 3000 (ab Level 13). Er erscheint
-auf dem Weg des Spielers: auf einer Kachel 4 bis 8 Schritte voraus in
-seiner Laufrichtung (ohne umzukehren), mindestens 6 Schritte Laufweg
-von jedem gefährlichen Jäger entfernt, bevorzugt leer. Gibt es dort
-keine solche Kachel, nimmt er eine zufällige sichere Kachel mindestens
+etwas abseits des Wegs des Spielers: auf einer Kachel 6 bis 12
+Schritte voraus (ohne umzukehren), deren Weg an mindestens einer
+Kreuzung abbiegt, sodass der Spieler sich für ihn entscheiden muss;
+mindestens 6 Schritte Laufweg von jedem gefährlichen Jäger entfernt,
+bevorzugt leer. Gibt es keine solche Kachel, nimmt er eine sichere
+Kachel 6 bis 12 Schritte voraus; sonst nimmt er eine zufällige sichere Kachel mindestens
 4 Schritte vom Spieler, bevorzugt leer, unterhalb des Zwingers und in
 der Mitte. Geht ein Leben verloren, während ein Edelstein liegt,
 erscheint er mit dem Neustart der Runde wieder (volle 9 s). Ein Ring
@@ -228,9 +247,9 @@ Steuerung nie anders anfühlt. Pro Level ändern sich
 
 * Jägertempo: 3,75 Kacheln/s + 0,1 pro Level bis Level 10, danach
   + 0,035 pro Level bis 4,86 (0,97 × Spielertempo) in Level 16
-* Tempo verängstigter Jäger: 2,5 Kacheln/s + 0,05 pro Level (bis
-  Level 12)
-* Verängstigungszeit: 7,0 s − 0,35 s pro Level, mindestens 3,5 s
+* Tempo verängstigter Jäger: 2,5 Kacheln/s + 0,05 pro Level, höchstens
+  2,6 (ab Level 3)
+* Verängstigungszeit: 7,0 s − 0,35 s pro Level, mindestens 4,5 s
 * Freigabeabstand im Zwinger: 4,0 s − 0,3 s pro Level bis Level 10,
   danach − 0,1 s pro Level bis 0,8 s
 * Scatter: 7,0 s − 0,4 s pro Level, mindestens 3,0 s; die dritte Welle
@@ -242,23 +261,23 @@ Steuerung nie anders anfühlt. Pro Level ändern sich
 | 1     | 3,75  | 2,50              | 7,00            | 4,0          | 7,0         | 18        |
 | 2     | 3,85  | 2,55              | 6,65            | 3,7          | 6,6         | 19        |
 | 3     | 3,95  | 2,60              | 6,30            | 3,4          | 6,2         | 20        |
-| 4     | 4,05  | 2,65              | 5,95            | 3,1          | 5,8         | 21        |
-| 5     | 4,15  | 2,70              | 5,60            | 2,8          | 5,4         | 22        |
-| 6     | 4,25  | 2,75              | 5,25            | 2,5          | 5,0         | 23        |
-| 7     | 4,35  | 2,80              | 4,90            | 2,2          | 4,6         | 24        |
-| 8     | 4,45  | 2,85              | 4,55            | 1,9          | 4,2         | 25        |
-| 9     | 4,55  | 2,90              | 4,20            | 1,6          | 3,8         | 26        |
-| 10    | 4,65  | 2,95              | 3,85            | 1,3          | 3,4         | 27        |
-| 11    | 4,69  | 3,00              | 3,50            | 1,2          | 3,0         | 28        |
-| 12    | 4,72  | 3,05              | 3,50            | 1,1          | 3,0         | 29        |
-| 13    | 4,76  | 3,05              | 3,50            | 1,0          | 3,0         | 30        |
-| 14    | 4,79  | 3,05              | 3,50            | 0,9          | 3,0         | 31        |
-| 15    | 4,83  | 3,05              | 3,50            | 0,8          | 3,0         | 32        |
-| 16+   | 4,86  | 3,05              | 3,50            | 0,8          | 3,0         | 33        |
+| 4     | 4,05  | 2,60              | 5,95            | 3,1          | 5,8         | 21        |
+| 5     | 4,15  | 2,60              | 5,60            | 2,8          | 5,4         | 22        |
+| 6     | 4,25  | 2,60              | 5,25            | 2,5          | 5,0         | 23        |
+| 7     | 4,35  | 2,60              | 4,90            | 2,2          | 4,6         | 24        |
+| 8     | 4,45  | 2,60              | 4,55            | 1,9          | 4,2         | 25        |
+| 9     | 4,55  | 2,60              | 4,50            | 1,6          | 3,8         | 26        |
+| 10    | 4,65  | 2,60              | 4,50            | 1,3          | 3,4         | 27        |
+| 11    | 4,69  | 2,60              | 4,50            | 1,2          | 3,0         | 28        |
+| 12    | 4,72  | 2,60              | 4,50            | 1,1          | 3,0         | 29        |
+| 13    | 4,76  | 2,60              | 4,50            | 1,0          | 3,0         | 30        |
+| 14    | 4,79  | 2,60              | 4,50            | 0,9          | 3,0         | 31        |
+| 15    | 4,83  | 2,60              | 4,50            | 0,8          | 3,0         | 32        |
+| 16+   | 4,86  | 2,60              | 4,50            | 0,8          | 3,0         | 33        |
 
 Kein gefährlicher Jäger ist je schneller als 98 % des Spielertempos
 (4,9 Kacheln/s): Das gilt auch für den stürmenden `DRIFTER` und den
-jagenden `BRUTE` (höchstens 97 %, 4,85 Kacheln/s). Auf einer Geraden
+jagenden `BRUTE`. Auf einer Geraden
 kann der Spieler also jedem Jäger davonlaufen.
 
 **Welche Jäger mitspielen** (`DifficultySettings.roster`): Jedes Level
@@ -271,7 +290,11 @@ Startplätze als Jäger, setzt die Simulation die übrigen in freie
 Kacheln des Zwingers.
 
 Die zehn Labyrinthe sind nach ihrer gemessenen Schwierigkeit geordnet
-(Testspieler, alle vier Jäger), das leichteste zuerst.
+(Testspieler mit den Einstellungen des jeweiligen Levels), das
+leichteste zuerst. Die Energiekugeln liegen in jedem Labyrinth
+anders (eine je Viertel, mindestens 8 Schritte vom Start des
+Spielers und 6 vom Tor des Zwingers entfernt, nicht in den Ecken);
+manche Labyrinthe spiegeln sie, andere nicht.
 
 ## Prüfungen
 

@@ -242,7 +242,8 @@ public final class GameScreen extends ScreenAdapter {
         }
         String text = Gdx.files.internal(MazeFluxGame.levelPath(mazeOf(number)))
                 .readString("UTF-8");
-        level = new LevelParser().parse(text);
+        level = de.mazeflux.core.level.LevelVariants.forLevel(new LevelParser().parse(text),
+                number);
         simulation = new GameSimulation(level, game.randomSeed(),
                 DifficultySettings.forLevel(number), lives, score);
         simulation.setEventListener(new Events());

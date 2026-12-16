@@ -7,7 +7,12 @@ package de.mazeflux.core.sim;
  *
  * <p>The ten mazes repeat from level 11 on. The second loop keeps
  * getting a little harder until level {@link #LAST_SCALED_LEVEL}; from
- * there on the values stay the same.
+ * there on the speeds and times stay the same. Each loop through the
+ * mazes adds something new instead: from the second loop on the
+ * {@link EnemyType#DRIFTER} sees farther, from the third loop on the
+ * {@link EnemyType#DART} looks farther ahead and the chasers scatter
+ * only twice. (The mazes themselves change per loop as well, see
+ * {@code de.mazeflux.core.level.LevelVariants}.)
  */
 public final class DifficultySettings {
 
@@ -15,6 +20,12 @@ public final class DifficultySettings {
     public static final float PLAYER_SPEED = 5.0f;
     /** From this level on the values no longer change. */
     public static final int LAST_SCALED_LEVEL = 16;
+    /** Number of mazes in one loop. */
+    public static final int LOOP_LENGTH = 10;
+    /** No dangerous chaser is ever faster than this times the player's base speed. */
+    public static final float ENEMY_SPEED_CAP = 0.98f;
+    /** The hunting BRUTE runs this much faster than the other chasers (tiles per second). */
+    public static final float HUNTING_SPEED_BONUS = 0.15f;
     /** The chasers of levels 1, 2 and 3 and later: one new chaser per level. */
     private static final EnemyType[][] ROSTERS = {
         {EnemyType.BRUTE, EnemyType.DRIFTER},
@@ -29,6 +40,10 @@ public final class DifficultySettings {
     private final float releaseInterval;
     private final float[] scatterSeconds;
     private final float chaseSeconds;
+    private final float chargeFactor;
+    private final float chargeWindUp;
+    private final int chargeSight;
+    private final int dartLookAhead;
 
     private DifficultySettings(int level) {
         int step = Math.min(Math.max(level, 1), LAST_SCALED_LEVEL) - 1;
@@ -36,13 +51,33 @@ public final class DifficultySettings {
         // Levels 1-10: +0.1 per level; the second loop creeps on towards
         // 0.97 times the player's speed at level 16.
         this.enemySpeed = step <= 9 ? 3.75f + 0.1f * step : 4.65f + 0.035f * (step - 9);
-        this.scaredSpeed = 2.5f + 0.05f * Math.min(step, 11);
-        this.scaredSeconds = Math.max(3.5f, 7.0f - 0.35f * step);
+        // Scared chasers stay slow and long enough to be caught.
+        this.scaredSpeed = Math.min(2.6f, 2.5f + 0.05f * step);
+        this.scaredSeconds = Math.max(4.5f, 7.0f - 0.35f * step);
         this.releaseInterval = step <= 9 ? Math.max(1.3f, 4.0f - 0.3f * step)
                 : Math.max(0.8f, 1.3f - 0.1f * (step - 9));
         float scatter = Math.max(3.0f, 7.0f - 0.4f * step);
-        this.scatterSeconds = new float[] {scatter, scatter, scatter * 0.7f, scatter * 0.5f};
+        int loop = loopOf(level);
+        // Fewer scatter phases in later loops: four, then two, then only the first.
+        this.scatterSeconds = loop >= 3 ? new float[] {scatter}
+                : loop == 2 ? new float[] {scatter, scatter * 0.5f}
+                : new float[] {scatter, scatter, scatter * 0.7f, scatter * 0.5f};
         this.chaseSeconds = 18f + step;
+        // The DRIFTER's charge builds up over the first six levels.
+        this.chargeFactor = 1.1f + 0.04f * Math.min(step, 5);
+        this.chargeWindUp = level <= 3 ? 0.4f : 0.25f;
+        this.chargeSight = loop >= 2 ? 12 : 9;
+        this.dartLookAhead = loop >= 3 ? 6 : 4;
+    }
+
+    /** @return the 1-based loop through the mazes of the given level: 1 for levels 1-10, ... */
+    public static int loopOf(int level) {
+        return (Math.max(level, 1) - 1) / LOOP_LENGTH + 1;
+    }
+
+    /** @return the 1-based maze (level file) played in the given level */
+    public static int mazeOf(int level) {
+        return (Math.max(level, 1) - 1) % LOOP_LENGTH + 1;
     }
 
     /** @return the settings of the given 1-based level */
@@ -57,6 +92,41 @@ public final class DifficultySettings {
     /** @return chaser speed in tiles per second while hunting */
     public float enemySpeed() {
         return enemySpeed;
+    }
+
+    /** @return the 1-based loop through the mazes */
+    public int loop() {
+        return loopOf(level);
+    }
+
+    /**
+     * @return speed of the BRUTE while it hunts in the endgame:
+     *         {@link #HUNTING_SPEED_BONUS} faster than the others, but never
+     *         faster than {@link #ENEMY_SPEED_CAP} times the player's base speed
+     */
+    public float huntingSpeed() {
+        return Math.max(enemySpeed,
+                Math.min(enemySpeed + HUNTING_SPEED_BONUS, PLAYER_SPEED * ENEMY_SPEED_CAP));
+    }
+
+    /** @return speed factor of a charging DRIFTER (capped like every chaser) */
+    public float chargeFactor() {
+        return chargeFactor;
+    }
+
+    /** @return seconds the DRIFTER winds up before its charge speeds it up */
+    public float chargeWindUp() {
+        return chargeWindUp;
+    }
+
+    /** @return how far (tiles, straight and open) the DRIFTER sees the player */
+    public int chargeSight() {
+        return chargeSight;
+    }
+
+    /** @return how far ahead of the player the DART looks for a junction to cut off */
+    public int dartLookAhead() {
+        return dartLookAhead;
     }
 
     /** @return chaser speed while scared */

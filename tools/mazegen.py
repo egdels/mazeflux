@@ -11,9 +11,17 @@ more than MAX_SEGMENT steps from one junction to the next. A pen for
 the chasers (position and size vary per level) has its gate at the top;
 a tunnel pair can connect the left and right border in any odd row.
 
-Every level has its own layout: pen, tunnel row, player start and the
-spots of the energy orbs are given per level in LEVELS, so the mazes do
-not all look like the same template.
+Every level has its own layout: pen, tunnel row and player start are
+given per level in LEVELS, so the mazes do not all look like the same
+template. Among the candidate mazes the generator prefers few corridor
+stretches holding a single dot between two junctions, as such stubs make
+the last dots tedious to collect.
+
+The four energy orbs are placed at random per maze (seeded, so the
+output is stable), one in each quadrant: at least ORB_MIN_FROM_PLAYER
+steps from the player's start and ORB_MIN_FROM_PEN from the pen's gate,
+away from the outer corners and not on a spot an earlier maze already
+uses. Some mazes mirror their orbs, others do not.
 
 Usage: tools/mazegen.py [--write]   (prints all levels, writes with --write)
 """
@@ -30,7 +38,10 @@ CX = W // 2                             # 7
 STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 # Longest corridor from one junction to the next, in steps.
 MAX_SEGMENT = 7
-CANDIDATES = 150
+CANDIDATES = 400
+ORB_MIN_FROM_PLAYER = 8
+ORB_MIN_FROM_PEN = 6
+ORB_MIN_APART = 6
 
 
 class Pen:
@@ -228,39 +239,91 @@ def render(tiles, pen, tunnel_row, enemies, player, orbs):
 
 
 # Per level: seed, share of edges to close, pen (top wall, bottom wall,
-# left wall), tunnel row or None, player start, orb spots in the left
-# half (mirrored to the right), chaser starts in the file. The order
+# left wall), tunnel row or None, player start, whether the orbs are
+# mirrored, chaser starts in the file. The order
 # follows measured difficulty (look-ahead test player, all four chasers),
 # easiest first; the share of closed edges alone says little about it.
 LEVELS = [
     dict(seed=101, ratio=0.60, pen=(12, 14, 4), tunnel=21, player=(7, 19),
-         orbs=[(1, 7), (5, 25)], enemies=2),
+         mirrored=True, enemies=2),
     dict(seed=71, ratio=0.58, pen=(16, 18, 4), tunnel=11, player=(7, 25),
-         orbs=[(1, 5), (5, 23)], enemies=3),
+         mirrored=False, enemies=3),
     dict(seed=41, ratio=0.52, pen=(12, 16, 4), tunnel=19, player=(7, 23),
-         orbs=[(3, 3), (5, 21)], enemies=4),
+         mirrored=True, enemies=4),
     dict(seed=89, ratio=0.58, pen=(10, 14, 4), tunnel=None, player=(7, 21),
-         orbs=[(1, 1), (3, 17)], enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=53, ratio=0.55, pen=(8, 10, 4), tunnel=15, player=(7, 19),
-         orbs=[(1, 1), (1, 25)], enemies=4),
+         mirrored=True, enemies=4),
     dict(seed=11, ratio=0.45, pen=(12, 14, 4), tunnel=13, player=(7, 19),
-         orbs=[(1, 3), (1, 23)], enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=67, ratio=0.55, pen=(12, 14, 2), tunnel=5, player=(7, 21),
-         orbs=[(3, 7), (3, 19)], enemies=4),
+         mirrored=True, enemies=4),
     dict(seed=23, ratio=0.48, pen=(10, 12, 4), tunnel=17, player=(7, 21),
-         orbs=[(3, 5), (3, 21)], enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=97, ratio=0.60, pen=(14, 16, 2), tunnel=9, player=(7, 21),
-         orbs=[(5, 3), (1, 23)], enemies=4),
+         mirrored=True, enemies=4),
     dict(seed=37, ratio=0.50, pen=(14, 16, 4), tunnel=7, player=(7, 23),
-         orbs=[(1, 9), (1, 19)], enemies=4),
+         mirrored=False, enemies=4),
 ]
 
 
+def single_dot_stretches(tiles, tunnel_row):
+    """Corridor tiles between two junctions: stretches of a single dot."""
+    deg = {t: sum(1 for _ in neighbours(t, tiles, tunnel_row)) for t in tiles}
+    return sum(1 for t in tiles if deg[t] == 2
+               and all(deg[n] >= 3 for n in neighbours(t, tiles, tunnel_row)))
+
+
 def quality(tiles, tunnel_row, target=30):
-    return -abs(junction_count(tiles, tunnel_row) - target) - 10 * bridges(tiles, tunnel_row)
+    return (-abs(junction_count(tiles, tunnel_row) - target) - 10 * bridges(tiles, tunnel_row)
+            - 1.0 * single_dot_stretches(tiles, tunnel_row))
 
 
-def make(spec):
+def place_orbs(spec, tiles, tunnel_row, pen, player, free, used):
+    """Four orbs, one per quadrant, see the module comment."""
+    rnd = random.Random(spec['seed'] * 7 + 3)
+    from_player = walk(tiles, tunnel_row, player)
+    from_gate = walk(tiles, tunnel_row, (CX, pen.top - 1))
+    corners = [(1, 1), (W - 2, 1), (1, H - 2), (W - 2, H - 2)]
+    middle = (pen.top + pen.bottom) / 2
+
+    def ok(t, strict):
+        if not free(t) or t == player or t[0] == CX:
+            return False
+        if from_player.get(t, 0) < ORB_MIN_FROM_PLAYER or from_gate.get(t, 0) < ORB_MIN_FROM_PEN:
+            return False
+        if any(abs(t[0] - c[0]) + abs(t[1] - c[1]) <= 2 for c in corners):
+            return False
+        # Clear of the corridor ring around the pen, and of the middle.
+        if pen.left - 2 <= t[0] <= pen.right + 2 and pen.top - 2 <= t[1] <= pen.bottom + 2:
+            return False
+        if abs(t[0] - CX) < 3:
+            return False
+        return not strict or t not in used
+
+    orbs = []
+
+    def pick(left, upper):
+        for strict in (True, False):
+            spots = sorted(t for t in tiles if ok(t, strict)
+                           and (t[0] < CX) == left and (t[1] < middle) == upper
+                           and all(abs(t[0] - o[0]) + abs(t[1] - o[1]) >= ORB_MIN_APART
+                                   for o in orbs))
+            if spots:
+                return rnd.choice(spots)
+        raise ValueError('no spot for an orb')
+
+    for upper in (True, False):
+        spot = pick(True, upper)
+        orbs.append(spot)
+        if spec['mirrored']:
+            orbs.append(mirror(spot))
+        else:
+            orbs.append(pick(False, upper))
+    return orbs
+
+
+def make(spec, used):
     pen = Pen(*spec['pen'])
     tunnel_row = spec['tunnel']
     best = None
@@ -280,26 +343,24 @@ def make(spec):
     px, py = spec['player']
     player = min((t for t in tiles if free(t) and t[0] == CX and from_start.get(t, 0) >= 8),
                  key=lambda t: abs(t[1] - py))
-    orbs = []
-    for cx, cy in spec['orbs']:
-        spot = min((t for t in tiles if free(t) and t != player and t[0] < CX
-                    and t not in orbs),
-                   key=lambda t: abs(t[0] - cx) * 1.2 + abs(t[1] - cy))
-        orbs += [spot, mirror(spot)]
+    orbs = place_orbs(spec, tiles, tunnel_row, pen, player, free, used)
+    used.update(orbs)
     rows = render(tiles, pen, tunnel_row, spec['enemies'], player, orbs)
     info = dict(junctions=junction_count(tiles, tunnel_row),
                 bridges=bridges(tiles, tunnel_row),
-                longest=longest_segment(tiles, tunnel_row))
+                longest=longest_segment(tiles, tunnel_row),
+                single=single_dot_stretches(tiles, tunnel_row))
     return rows, info
 
 
 def main():
     out = Path(__file__).resolve().parent.parent / 'assets' / 'levels'
     only = [int(a) for a in sys.argv[1:] if a.isdigit()]
+    used = set()
     for i, spec in enumerate(LEVELS, start=1):
+        rows, info = make(spec, used)
         if only and i not in only:
             continue
-        rows, info = make(spec)
         print(f'level {i:02d}  {spec}  {info}')
         print('\n'.join(rows))
         print()

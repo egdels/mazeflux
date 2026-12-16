@@ -556,7 +556,7 @@ class GameSimulationTest {
         }
         assertTrue(windUpStart > 0f, "no wind-up");
         assertTrue(chargeStart > windUpStart, "no charge");
-        assertEquals(GameSimulation.CHARGE_WIND_UP, chargeStart - windUpStart, 0.02f);
+        assertEquals(sim.difficulty().chargeWindUp(), chargeStart - windUpStart, 0.02f);
         float speed = (chargeX - drifter.x()) / 0.2f;
         assertEquals(DifficultySettings.PLAYER_SPEED * GameSimulation.CHARGE_SPEED_CAP, speed, 0.1f);
     }
@@ -791,8 +791,7 @@ class GameSimulationTest {
                 enemy.stopCharging();
                 if (enemy.type() == EnemyType.BRUTE) {
                     // Hunting adds speed only up to the hunting cap.
-                    assertTrue(sim.speedOf(enemy) <= Math.max(GameSimulation.HUNTING_SPEED_CAP
-                            * DifficultySettings.PLAYER_SPEED, sim.difficulty().enemySpeed())
+                    assertTrue(sim.speedOf(enemy) <= sim.difficulty().huntingSpeed()
                             + 1e-4f, "hunt, level " + number);
                     assertTrue(sim.speedOf(enemy)
                             >= sim.difficulty().enemySpeed() - 1e-4f, "hunt, level " + number);

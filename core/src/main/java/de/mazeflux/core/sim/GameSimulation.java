@@ -30,13 +30,13 @@ import de.mazeflux.core.level.TileType;
  *
  * <p>When only {@link #HUNTING_DOTS} dots are left, the endgame starts:
  * the {@link EnemyType#BRUTE} <em>hunts</em> (no more scatter phases,
- * {@link #HUNTING_SPEED_FACTOR} times faster, but never faster than
- * {@link #HUNTING_SPEED_CAP} times the player's base speed), each dot
+ * faster, see {@link DifficultySettings#huntingSpeed()}), each dot
  * is worth a flat {@link #ENDGAME_DOT_POINTS}, the player runs at least
- * at the speed of flow level {@link #ENDGAME_FLOW_SPEED} and picks up
- * dots in the tiles next to its own when passing them, so the last dots
- * do not turn into a slow search. After a lost life the hunt waits
- * {@link #HUNT_DELAY_AFTER_DEATH} seconds of play.
+ * at the speed of flow level {@link #ENDGAME_FLOW_SPEED}, picks up
+ * dots in the tiles next to its own when passing them and sweeps up the
+ * rest of a corridor stretch (up to the next junction) with its first
+ * dot, so the last dots do not turn into a slow search. After a lost
+ * life the hunt waits {@link #HUNT_DELAY_AFTER_DEATH} seconds of play.
  *
  * <p>No dangerous chaser is ever faster than {@link #ENEMY_SPEED_CAP}
  * times the player's base speed (tunnels slow them further).
@@ -64,12 +64,8 @@ public final class GameSimulation {
 
     /** At this many dots left the BRUTE starts hunting. */
     public static final int HUNTING_DOTS = 20;
-    /** Speed factor of the hunting BRUTE. */
-    public static final float HUNTING_SPEED_FACTOR = 1.08f;
-    /** The hunting BRUTE is never faster than this times the player's base speed. */
-    public static final float HUNTING_SPEED_CAP = 0.97f;
     /** No dangerous chaser is ever faster than this times the player's base speed. */
-    public static final float ENEMY_SPEED_CAP = 0.98f;
+    public static final float ENEMY_SPEED_CAP = DifficultySettings.ENEMY_SPEED_CAP;
     /** Seconds of play after a lost life before the BRUTE hunts again. */
     public static final float HUNT_DELAY_AFTER_DEATH = 4f;
     /**
@@ -81,9 +77,11 @@ public final class GameSimulation {
     public static final int ENDGAME_DOT_POINTS = 50;
     /**
      * In the endgame a dot this close to the player (tile centers, in
-     * tiles) in a neighbouring tile is picked up in passing.
+     * tiles) in a neighbouring tile is picked up in passing. A bit more
+     * than one tile, so a side dot is caught within about a third of a
+     * tile around the junction's center, whatever the step length.
      */
-    static final float MAGNET_DISTANCE = 1.0f;
+    static final float MAGNET_DISTANCE = 1.06f;
     /** A player standing still this long is hunted by every chaser along the shortest path. */
     static final float STALL_SECONDS = 1.5f;
 
@@ -113,22 +111,21 @@ public final class GameSimulation {
     static final float LEAVING_SPEED = 3.0f;
     static final float EATEN_SPEED = 11f;
     static final float TUNNEL_FACTOR = 0.55f;
-    static final float CHARGE_FACTOR = 1.3f;
     /** A charge is never faster than this times the player's base speed. */
     static final float CHARGE_SPEED_CAP = ENEMY_SPEED_CAP;
-    /** Seconds the drifter winds up before a charge speeds it up. */
-    static final float CHARGE_WIND_UP = 0.25f;
-    static final int CHARGE_SIGHT = 9;
-    /** How far ahead of the player the DART looks for a junction to cut off, in tiles. */
-    static final int DART_LOOK_AHEAD = 4;
     /** Within this walking distance the DART stops cutting off and chases directly. */
     static final int DART_DIRECT_RANGE = 3;
-    /** Walking distance from the player (along its way) at which a new gem appears. */
-    static final int GEM_MIN_AHEAD = 4;
-    static final int GEM_MAX_AHEAD = 8;
+    /**
+     * Walking distance from the player (along its way, without turning
+     * back) at which a new gem appears; the way there turns off at a
+     * junction at least once, so the player has to choose it.
+     */
+    static final int GEM_MIN_AHEAD = 6;
+    static final int GEM_MAX_AHEAD = 12;
     static final float RELEASE_AFTER_DEATH_FACTOR = 0.6f;
     static final float PEN_REST_SECONDS = 0.5f;
 
+    private static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[] DECISION_ORDER = {
         Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT
     };
@@ -151,6 +148,10 @@ public final class GameSimulation {
     private final GridPosition penExit;
     private final int[][] distanceToPen;
     private final int[][] distanceToExit;
+    /** For each tile index ({@code y * width + x}) the linked teleport's index, or -1. */
+    private final int[] teleportTo;
+    /** Reused queue of the breadth-first walks; per instance, as copies may run in parallel. */
+    private int[] bfsQueue;
 
     private GameEventListener listener = new GameEventListener() { };
     private GameState state = GameState.READY;
@@ -174,6 +175,7 @@ public final class GameSimulation {
     private GridPosition gem;
     private float gemLeft;
     private int gemsShown;
+    private int gemsEaten;
     /** A gem was on the board when a life was lost; it comes back with the next round. */
     private boolean gemLost;
     private int round;
@@ -213,6 +215,12 @@ public final class GameSimulation {
         this.score = score;
         this.nextExtraLife = (score / EXTRA_LIFE_EVERY + 1) * EXTRA_LIFE_EVERY;
         this.tunnel = findTunnels();
+        this.teleportTo = new int[map.width() * map.height()];
+        Arrays.fill(teleportTo, -1);
+        for (Map.Entry<GridPosition, GridPosition> link : teleports.entrySet()) {
+            teleportTo[link.getKey().y() * map.width() + link.getKey().x()] =
+                    link.getValue().y() * map.width() + link.getValue().x();
+        }
         GridPosition gate = findGate();
         if (gate != null) {
             penCenter = new GridPosition(gate.x(), gate.y() + 1);
@@ -250,6 +258,7 @@ public final class GameSimulation {
         orbs = new HashSet<>(other.orbs);
         totalDots = other.totalDots;
         tunnel = other.tunnel;
+        teleportTo = other.teleportTo;
         pen.addAll(other.pen);
         penCenter = other.penCenter;
         penExit = other.penExit;
@@ -275,6 +284,7 @@ public final class GameSimulation {
         gem = other.gem;
         gemLeft = other.gemLeft;
         gemsShown = other.gemsShown;
+        gemsEaten = other.gemsEaten;
         gemLost = other.gemLost;
         round = other.round;
         hunting = other.hunting;
@@ -396,7 +406,11 @@ public final class GameSimulation {
     }
 
     private void play() {
-        sinceDot += STEP;
+        GridPosition at = player.tile();
+        if (!map.contains(at.x(), at.y()) || !tunnel[at.y()][at.x()]) {
+            // A tunnel has no dots: crossing it does not cost flow.
+            sinceDot += STEP;
+        }
         if (sinceDot > FLOW_WINDOW && flowStreak > 0) {
             loseFlowLevel();
         }
@@ -498,7 +512,7 @@ public final class GameSimulation {
     private void eatAtPlayer() {
         GridPosition tile = player.tile();
         if (dots.contains(tile)) {
-            eatDot(tile);
+            eatDotAtPlayer(tile);
         } else if (orbs.remove(tile)) {
             sinceDot = 0f;
             addScore(ORB_POINTS);
@@ -517,11 +531,71 @@ public final class GameSimulation {
         } else if (gem != null && gem.equals(tile)) {
             int points = gemPoints();
             addScore(points);
+            gemsEaten++;
             listener.onGemEaten(tile.x(), tile.y(), points);
             gem = null;
         }
         if (isEndgame()) {
             eatNeighbouringDots(tile);
+        }
+    }
+
+    /**
+     * Eats the dot on the player's tile; in the endgame the rest of the
+     * corridor stretch ahead goes with it.
+     */
+    private void eatDotAtPlayer(GridPosition tile) {
+        boolean endgame = isEndgame();
+        eatDot(tile);
+        if (endgame && player.direction() != null) {
+            sweepCorridor(tile, player.direction());
+        }
+    }
+
+    /**
+     * The endgame's corridor sweep: starting next to {@code from} in the
+     * given direction, eats the dots of the corridor (around corners)
+     * one after another until a tile without dot, a junction (whose dot
+     * is still eaten), a tunnel or a dead end. Does nothing if
+     * {@code from} itself is a junction, where the player may still turn.
+     */
+    private void sweepCorridor(GridPosition from, Direction direction) {
+        if (exits(from.x(), from.y()) >= 3) {
+            return;
+        }
+        int x = from.x();
+        int y = from.y();
+        Direction heading = direction;
+        for (int guard = 0; guard < map.width() * map.height() && !dots.isEmpty(); guard++) {
+            if (!map.isWalkable(x + heading.dx(), y + heading.dy())) {
+                // A corner: follow the corridor to its open side.
+                Direction turned = null;
+                for (Direction side : DIRECTIONS) {
+                    if (side != heading.opposite() && side != heading
+                            && map.isWalkable(x + side.dx(), y + side.dy())) {
+                        turned = side;
+                    }
+                }
+                if (turned == null) {
+                    return;
+                }
+                heading = turned;
+            }
+            int nx = x + heading.dx();
+            int ny = y + heading.dy();
+            if (tunnel[ny][nx]) {
+                return;
+            }
+            GridPosition next = new GridPosition(nx, ny);
+            if (!dots.contains(next)) {
+                return;
+            }
+            eatDot(next);
+            x = nx;
+            y = ny;
+            if (exits(x, y) != 2) {
+                return;
+            }
         }
     }
 
@@ -534,10 +608,11 @@ public final class GameSimulation {
      * The endgame's dot magnet: a dot in a tile next to the player's
      * (and therefore directly connected, as walls fill whole tiles) is
      * picked up once the player is within {@link #MAGNET_DISTANCE} of
-     * it, e.g. when passing the junction of a side corridor.
+     * it, e.g. when passing the junction of a side corridor; the rest of
+     * that corridor stretch goes with it ({@link #sweepCorridor}).
      */
     private void eatNeighbouringDots(GridPosition tile) {
-        for (Direction direction : Direction.values()) {
+        for (Direction direction : DIRECTIONS) {
             GridPosition next = new GridPosition(tile.x() + direction.dx(),
                     tile.y() + direction.dy());
             if (!dots.contains(next)) {
@@ -545,8 +620,9 @@ public final class GameSimulation {
             }
             float dx = next.x() - player.x();
             float dy = next.y() - player.y();
-            if (dx * dx + dy * dy <= MAGNET_DISTANCE * MAGNET_DISTANCE + 1e-4f) {
+            if (dx * dx + dy * dy <= MAGNET_DISTANCE * MAGNET_DISTANCE) {
                 eatDot(next);
+                sweepCorridor(next, direction);
             }
         }
     }
@@ -596,17 +672,23 @@ public final class GameSimulation {
     }
 
     /**
-     * Picks a tile for the gem on the player's way: {@link #GEM_MIN_AHEAD}
-     * to {@link #GEM_MAX_AHEAD} steps ahead in its direction of travel
-     * (any direction while it stands), at least {@link #GEM_SAFE_DISTANCE}
-     * steps from every dangerous chaser, preferring empty tiles. Without
-     * such a tile it takes any safe tile at least 4 steps away, preferring
-     * empty tiles in the lower and central part of the maze, and falls
-     * back to the player's start.
+     * Picks a tile for the gem a little off the player's way: {@link #GEM_MIN_AHEAD}
+     * to {@link #GEM_MAX_AHEAD} steps ahead (without turning back; any
+     * direction while it stands) on a way that turns off at a junction at
+     * least once, so reaching it is a choice; at least
+     * {@link #GEM_SAFE_DISTANCE} steps from every dangerous chaser and
+     * preferring empty tiles. Without such a tile it takes a safe tile
+     * {@link #GEM_MIN_AHEAD} to {@link #GEM_MAX_AHEAD} steps ahead, then
+     * any safe tile at least 4 steps away, preferring empty tiles in the
+     * lower and central part of the maze, and falls back to the player's
+     * start.
      */
     private GridPosition chooseGemTile() {
         int[][] fromPlayer = walkDistances(player.tile());
-        int[][] ahead = walkDistancesAhead(player.tile(), player.direction());
+        int w = map.width();
+        int[] ahead = new int[w * map.height()];
+        boolean[] choice = new boolean[ahead.length];
+        walkAheadWithChoices(player.tile(), player.direction(), ahead, choice);
         List<int[][]> chasers = new ArrayList<>();
         for (Enemy enemy : enemies) {
             if (enemy.isDangerous() || enemy.mode == Enemy.Mode.IN_PEN) {
@@ -637,11 +719,14 @@ public final class GameSimulation {
                 if (!safe) {
                     continue;
                 }
-                boolean onTheWay = ahead[y][x] >= GEM_MIN_AHEAD && ahead[y][x] <= GEM_MAX_AHEAD;
-                // 0 = ideal: empty tiles on the player's way come first, then
-                // empty tiles below the pen and near the middle column.
-                int rank = (dots.contains(tile) || orbs.contains(tile) ? 4 : 0)
-                        + (onTheWay ? 0 : 8 + (y > top ? 0 : 2)
+                int a = ahead[y * w + x];
+                boolean inReach = a >= GEM_MIN_AHEAD && a <= GEM_MAX_AHEAD;
+                // 0 = ideal: empty tiles behind a junction choice come first,
+                // then other tiles ahead, then empty tiles below the pen and
+                // near the middle column.
+                int tier = inReach && choice[y * w + x] ? 0 : inReach ? 8 : 16;
+                int rank = tier + (dots.contains(tile) || orbs.contains(tile) ? 4 : 0)
+                        + (tier < 16 ? 0 : (y > top ? 0 : 2)
                                 + (Math.abs(x - map.width() / 2) <= map.width() / 4 ? 0 : 1));
                 if (rank < bestRank) {
                     bestRank = rank;
@@ -656,6 +741,64 @@ public final class GameSimulation {
             return level.playerStart();
         }
         return best.get(nextInt(best.size()));
+    }
+
+    /**
+     * Breadth-first walk from the player's tile without turning back
+     * first. Fills {@code distance} (by {@code y * width + x}, -1 where
+     * unreached) and marks in {@code choice} the tiles whose way turns
+     * off at a junction (a tile with three or more exits) at least once.
+     */
+    private void walkAheadWithChoices(GridPosition from, Direction direction,
+                                      int[] distance, boolean[] choice) {
+        int w = map.width();
+        Arrays.fill(distance, -1);
+        if (!map.contains(from.x(), from.y())) {
+            return;
+        }
+        int[] heading = new int[distance.length];
+        int[] queue = new int[distance.length];
+        int head = 0;
+        int tail = 0;
+        int start = from.y() * w + from.x();
+        distance[start] = 0;
+        heading[start] = direction != null ? direction.ordinal() : -1;
+        queue[tail++] = start;
+        while (head < tail) {
+            int current = queue[head++];
+            int x = current % w;
+            int y = current / w;
+            boolean junction = exits(x, y) >= 3;
+            for (int i = 0; i <= DIRECTIONS.length; i++) {
+                int next;
+                int nextHeading;
+                if (i < DIRECTIONS.length) {
+                    Direction step = DIRECTIONS[i];
+                    if (current == start && direction != null && step == direction.opposite()) {
+                        continue;
+                    }
+                    if (!map.isWalkable(x + step.dx(), y + step.dy())) {
+                        continue;
+                    }
+                    next = (y + step.dy()) * w + x + step.dx();
+                    nextHeading = i;
+                } else {
+                    next = teleportTo[current];
+                    nextHeading = heading[current];
+                    if (next < 0) {
+                        continue;
+                    }
+                }
+                if (distance[next] >= 0) {
+                    continue;
+                }
+                distance[next] = distance[current] + 1;
+                heading[next] = nextHeading;
+                choice[next] = choice[current]
+                        || (junction && heading[current] >= 0 && nextHeading != heading[current]);
+                queue[tail++] = next;
+            }
+        }
     }
 
     /**
@@ -809,12 +952,10 @@ public final class GameSimulation {
                 if (enemy.isScared()) {
                     speed = difficulty.scaredSpeed();
                 } else if (enemy.isCharging()) {
-                    speed = Math.min(difficulty.enemySpeed() * CHARGE_FACTOR,
+                    speed = Math.min(difficulty.enemySpeed() * difficulty.chargeFactor(),
                             DifficultySettings.PLAYER_SPEED * CHARGE_SPEED_CAP);
                 } else if (isHuntingChaser(enemy)) {
-                    speed = Math.max(difficulty.enemySpeed(),
-                            Math.min(difficulty.enemySpeed() * HUNTING_SPEED_FACTOR,
-                                    DifficultySettings.PLAYER_SPEED * HUNTING_SPEED_CAP));
+                    speed = difficulty.huntingSpeed();
                 } else {
                     speed = difficulty.enemySpeed();
                 }
@@ -898,7 +1039,7 @@ public final class GameSimulation {
                 // Charges only at a player ahead, never at one behind its back.
                 if (!enemy.charging) {
                     enemy.charging = true;
-                    enemy.windUp = CHARGE_WIND_UP;
+                    enemy.windUp = difficulty.chargeWindUp();
                 }
                 chosen = toPlayer;
             } else {
@@ -990,7 +1131,7 @@ public final class GameSimulation {
 
     /**
      * @return the first junction (or wall) along the given direction, at
-     *         most {@link #DART_LOOK_AHEAD} tiles ahead
+     *         most {@link DifficultySettings#dartLookAhead()} tiles ahead
      */
     private GridPosition junctionAhead(GridPosition from, Direction direction) {
         if (direction == null) {
@@ -998,7 +1139,7 @@ public final class GameSimulation {
         }
         int x = from.x();
         int y = from.y();
-        for (int i = 0; i < DART_LOOK_AHEAD; i++) {
+        for (int i = 0, n = difficulty.dartLookAhead(); i < n; i++) {
             if (!map.isWalkable(x + direction.dx(), y + direction.dy())) {
                 break;
             }
@@ -1013,7 +1154,7 @@ public final class GameSimulation {
 
     private int exits(int x, int y) {
         int count = 0;
-        for (Direction direction : Direction.values()) {
+        for (Direction direction : DIRECTIONS) {
             if (map.isWalkable(x + direction.dx(), y + direction.dy())) {
                 count++;
             }
@@ -1051,7 +1192,7 @@ public final class GameSimulation {
         int dx = Integer.signum(target.x() - from.x());
         int dy = Integer.signum(target.y() - from.y());
         int length = Math.abs(target.x() - from.x()) + Math.abs(target.y() - from.y());
-        if (length > CHARGE_SIGHT) {
+        if (length > difficulty.chargeSight()) {
             return null;
         }
         for (int i = 1; i < length; i++) {
@@ -1098,56 +1239,41 @@ public final class GameSimulation {
         return playerField;
     }
 
-    /**
-     * Walking distances from the given tile without turning back first:
-     * the tile behind (against the direction) is not taken as first step.
-     */
-    private int[][] walkDistancesAhead(GridPosition from, Direction direction) {
-        if (direction == null) {
-            return walkDistances(from);
-        }
-        Direction back = direction.opposite();
-        return walkDistances(from, new GridPosition(from.x() + back.dx(), from.y() + back.dy()));
-    }
-
     /** Breadth-first walking distances (no gate, tunnels included) from the given tile. */
     private int[][] walkDistances(GridPosition from) {
-        return walkDistances(from, null);
-    }
-
-    /** As {@link #walkDistances(GridPosition)}, but never stepping from the start onto {@code skip}. */
-    private int[][] walkDistances(GridPosition from, GridPosition skip) {
-        int[][] field = new int[map.height()][map.width()];
+        int w = map.width();
+        int[][] field = new int[map.height()][w];
         for (int[] row : field) {
             Arrays.fill(row, UNREACHABLE);
         }
         if (!map.contains(from.x(), from.y())) {
             return field;
         }
-        ArrayDeque<GridPosition> queue = new ArrayDeque<>();
+        if (bfsQueue == null) {
+            bfsQueue = new int[w * map.height()];
+        }
+        int[] queue = bfsQueue;
+        int head = 0;
+        int tail = 0;
         field[from.y()][from.x()] = 0;
-        queue.add(from);
-        while (!queue.isEmpty()) {
-            GridPosition tile = queue.remove();
-            int next = field[tile.y()][tile.x()] + 1;
-            for (int i = 0; i <= Direction.values().length; i++) {
-                GridPosition n;
-                if (i < Direction.values().length) {
-                    Direction direction = Direction.values()[i];
-                    n = new GridPosition(tile.x() + direction.dx(), tile.y() + direction.dy());
-                } else {
-                    n = teleports.get(tile);
-                    if (n == null) {
-                        continue;
-                    }
+        queue[tail++] = from.y() * w + from.x();
+        while (head < tail) {
+            int current = queue[head++];
+            int x = current % w;
+            int y = current / w;
+            int next = field[y][x] + 1;
+            for (Direction direction : DIRECTIONS) {
+                int nx = x + direction.dx();
+                int ny = y + direction.dy();
+                if (map.isWalkable(nx, ny) && field[ny][nx] > next) {
+                    field[ny][nx] = next;
+                    queue[tail++] = ny * w + nx;
                 }
-                if (next == 1 && n.equals(skip)) {
-                    continue;
-                }
-                if (map.isWalkable(n.x(), n.y()) && field[n.y()][n.x()] > next) {
-                    field[n.y()][n.x()] = next;
-                    queue.add(n);
-                }
+            }
+            int linked = teleportTo[current];
+            if (linked >= 0 && field[linked / w][linked % w] > next) {
+                field[linked / w][linked % w] = next;
+                queue[tail++] = linked;
             }
         }
         return field;
@@ -1337,6 +1463,19 @@ public final class GameSimulation {
 
     public float gemLeft() {
         return gemLeft;
+    }
+
+    /**
+     * @return how many different gems appeared in this level so far; a gem
+     *         shown again after a lost life does not count again
+     */
+    public int gemsShown() {
+        return gemsShown;
+    }
+
+    /** @return how many gems the player ate in this level */
+    public int gemsEaten() {
+        return gemsEaten;
     }
 
     public int lives() {
