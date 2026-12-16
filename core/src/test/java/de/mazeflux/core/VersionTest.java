@@ -17,7 +17,9 @@ class VersionTest {
     void theAboutPageShowsTheBuildVersion() throws IOException {
         Path properties = Paths.get("..", "gradle.properties");
         String text = new String(Files.readAllBytes(properties), StandardCharsets.UTF_8);
-        assertTrue(text.contains("\nappVersion=" + MazeFluxGame.VERSION + "\n"),
+        // Line by line, so Windows line endings (a checkout there) do not matter.
+        assertTrue(text.lines().anyMatch(
+                        line -> line.strip().equals("appVersion=" + MazeFluxGame.VERSION)),
                 "appVersion in gradle.properties and MazeFluxGame.VERSION differ");
     }
 }

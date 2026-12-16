@@ -22,6 +22,8 @@ dependencies {
 }
 
 test {
+    // VersionTest reads the version from there.
+    inputs.file(rootProject.file('gradle.properties'))
     useJUnitPlatform {
         // The level balance check takes under a minute; see balanceTest.
         excludeTags 'balance'
