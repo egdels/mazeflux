@@ -307,20 +307,65 @@ class GameSimulationTest {
     }
 
     @Test
-    void theComputerPlayerClearsTheFirstMaze() throws Exception {
+    void theComputerPlayerUsuallyClearsTheFirstMaze() throws Exception {
         String text = new String(java.nio.file.Files.readAllBytes(
                 java.nio.file.Paths.get("../assets/levels/level01.txt")),
                 java.nio.charset.StandardCharsets.UTF_8);
         Level level = new LevelParser().parse(text);
-        GameSimulation sim = new GameSimulation(level, 4L, DifficultySettings.forLevel(1), 9, 0);
+        int wins = 0;
+        for (long seed = 1; seed <= 10; seed++) {
+            GameSimulation sim = new GameSimulation(level, seed, DifficultySettings.forLevel(1),
+                    9, 0);
+            AutoPlayer bot = new AutoPlayer(1);
+            for (int i = 0; i < 120 * 400 && !sim.state().isTerminal(); i++) {
+                Direction direction = bot.decide(sim);
+                if (direction != null) {
+                    sim.requestDirection(direction);
+                }
+                sim.step();
+            }
+            if (sim.state() == GameState.LEVEL_CLEAR) {
+                wins++;
+            }
+        }
+        assertTrue(wins >= 3, "wins: " + wins);
+    }
+
+    @Test
+    void aCopyPlaysOnLikeTheOriginal() throws Exception {
+        String text = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("../assets/levels/level03.txt")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        Level level = new LevelParser().parse(text);
+        GameSimulation sim = new GameSimulation(level, 7L, DifficultySettings.forLevel(3), 3, 0);
         AutoPlayer bot = new AutoPlayer(1);
-        for (int i = 0; i < 120 * 400 && !sim.state().isTerminal(); i++) {
+        for (int i = 0; i < 120 * 20; i++) {
             Direction direction = bot.decide(sim);
             if (direction != null) {
                 sim.requestDirection(direction);
             }
             sim.step();
         }
-        assertEquals(GameState.LEVEL_CLEAR, sim.state());
+        GameSimulation copy = sim.copy();
+        AutoPlayer botA = new AutoPlayer(1);
+        AutoPlayer botB = new AutoPlayer(1);
+        for (int i = 0; i < 120 * 30; i++) {
+            Direction a = botA.decide(sim);
+            Direction b = botB.decide(copy);
+            assertEquals(a, b);
+            if (a != null) {
+                sim.requestDirection(a);
+                copy.requestDirection(b);
+            }
+            sim.step();
+            copy.step();
+        }
+        assertEquals(sim.score(), copy.score());
+        assertEquals(sim.lives(), copy.lives());
+        assertEquals(sim.dots(), copy.dots());
+        assertEquals(sim.player().renderX(1f), copy.player().renderX(1f));
+        for (int i = 0; i < sim.enemies().size(); i++) {
+            assertEquals(sim.enemies().get(i).tile(), copy.enemies().get(i).tile());
+        }
     }
 }

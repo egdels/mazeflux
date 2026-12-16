@@ -42,6 +42,23 @@ public final class Player {
         reset(start);
     }
 
+    private Player() {
+    }
+
+    Player copy() {
+        Player copy = new Player();
+        copy.x = x;
+        copy.y = y;
+        copy.previousX = previousX;
+        copy.previousY = previousY;
+        copy.direction = direction;
+        copy.moving = moving;
+        copy.wish = wish;
+        copy.wishAge = wishAge;
+        copy.arrivedOn = arrivedOn;
+        return copy;
+    }
+
     void reset(GridPosition start) {
         x = start.x();
         y = start.y();

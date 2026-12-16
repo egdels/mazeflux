@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 import de.mazeflux.core.level.GridPosition;
@@ -74,7 +73,8 @@ public final class GameSimulation {
     private final TileMap map;
     private final Map<GridPosition, GridPosition> teleports;
     private final DifficultySettings difficulty;
-    private final Random random;
+    /** State of a small SplitMix64 generator, so copies continue identically. */
+    private long randomState;
     private final Player player;
     private final List<Enemy> enemies = new ArrayList<>();
     private final Set<GridPosition> dots;
@@ -120,7 +120,7 @@ public final class GameSimulation {
         this.map = level.tileMap();
         this.teleports = level.teleportLinks();
         this.difficulty = difficulty;
-        this.random = new Random(seed);
+        this.randomState = seed;
         this.player = new Player(level.playerStart());
         this.dots = new HashSet<>(level.collectibles());
         this.orbs = new HashSet<>(level.energyItems());
@@ -147,6 +147,62 @@ public final class GameSimulation {
             enemies.add(new Enemy(EnemyType.forIndex(i), i, starts.get(i)));
         }
         startRound(false);
+    }
+
+    /** A copy that plays on independently, e.g. for a computer player's look-ahead. */
+    private GameSimulation(GameSimulation other) {
+        level = other.level;
+        map = other.map;
+        teleports = other.teleports;
+        difficulty = other.difficulty;
+        randomState = other.randomState;
+        player = other.player.copy();
+        for (Enemy enemy : other.enemies) {
+            enemies.add(enemy.copy());
+        }
+        dots = new HashSet<>(other.dots);
+        orbs = new HashSet<>(other.orbs);
+        totalDots = other.totalDots;
+        tunnel = other.tunnel;
+        pen.addAll(other.pen);
+        penCenter = other.penCenter;
+        penExit = other.penExit;
+        distanceToPen = other.distanceToPen;
+        distanceToExit = other.distanceToExit;
+        state = other.state;
+        stateBeforePause = other.stateBeforePause;
+        stateTime = other.stateTime;
+        clock = other.clock;
+        accumulator = other.accumulator;
+        lives = other.lives;
+        score = other.score;
+        nextExtraLife = other.nextExtraLife;
+        flowStreak = other.flowStreak;
+        flowLevel = other.flowLevel;
+        sinceDot = other.sinceDot;
+        chain = other.chain;
+        wave = other.wave;
+        waveTime = other.waveTime;
+        scattering = other.scattering;
+        pauseLeft = other.pauseLeft;
+        gem = other.gem;
+        gemLeft = other.gemLeft;
+        gemsShown = other.gemsShown;
+        round = other.round;
+    }
+
+    /** @return an independent copy without event listener */
+    public GameSimulation copy() {
+        return new GameSimulation(this);
+    }
+
+    private int nextInt(int bound) {
+        randomState += 0x9E3779B97F4A7C15L;
+        long z = randomState;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z = z ^ (z >>> 31);
+        return (int) Math.floorMod(z, (long) bound);
     }
 
     public void setEventListener(GameEventListener eventListener) {
@@ -517,7 +573,7 @@ public final class GameSimulation {
         }
         if (enemy.mode == Enemy.Mode.LEAVING && tile.equals(penExit)) {
             enemy.mode = Enemy.Mode.ACTIVE;
-            enemy.direction = random.nextBoolean() ? Direction.LEFT : Direction.RIGHT;
+            enemy.direction = nextInt(2) == 0 ? Direction.LEFT : Direction.RIGHT;
         } else if (enemy.mode == Enemy.Mode.EATEN && tile.equals(penCenter)) {
             enemy.mode = Enemy.Mode.IN_PEN;
             enemy.releaseIn = PEN_REST_SECONDS;
@@ -555,12 +611,12 @@ public final class GameSimulation {
         } else if (enemy.mode == Enemy.Mode.EATEN) {
             chosen = byDistanceField(options, tile, distanceToPen);
         } else if (enemy.isScared()) {
-            chosen = options.get(random.nextInt(options.size()));
+            chosen = options.get(nextInt(options.size()));
         } else {
             enemy.charging = enemy.type() == EnemyType.DRIFTER && !scattering
                     && seesPlayer(tile);
             if (enemy.type() == EnemyType.DRIFTER && !enemy.charging) {
-                chosen = options.get(random.nextInt(options.size()));
+                chosen = options.get(nextInt(options.size()));
             } else {
                 float[] target = targetOf(enemy);
                 chosen = byTarget(options, tile, target[0], target[1]);

@@ -48,6 +48,23 @@ public final class Enemy {
         this.start = start;
     }
 
+    Enemy copy() {
+        Enemy copy = new Enemy(type, index, start);
+        copy.x = x;
+        copy.y = y;
+        copy.previousX = previousX;
+        copy.previousY = previousY;
+        copy.direction = direction;
+        copy.targetTileX = targetTileX;
+        copy.targetTileY = targetTileY;
+        copy.mode = mode;
+        copy.scaredLeft = scaredLeft;
+        copy.releaseIn = releaseIn;
+        copy.charging = charging;
+        copy.reverseRequested = reverseRequested;
+        return copy;
+    }
+
     void placeAtStart(Mode startMode, float releaseDelay) {
         x = start.x();
         y = start.y();
