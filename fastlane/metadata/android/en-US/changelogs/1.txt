@@ -1,3 +1,3 @@
-First release: 10 handcrafted levels, 4 enemy types, teleports,
-swipe controls, local highscores, level progress and sound effects.
-Fully offline, no permissions, no ads, no telemetry.
+First release: 10 mazes, 4 chasers with their own behaviour, flow
+combos, swipe controls with a turn buffer, local highscores and level
+progress. Fully offline, no permissions, no ads, no telemetry.

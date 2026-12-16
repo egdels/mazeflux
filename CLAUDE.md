@@ -1,0 +1,23 @@
+# MazeFlux – project rules
+
+* Java 17, libGDX, Gradle. Modules: `core` (all game logic, rendering,
+  screens), `desktop` (development launcher and trial runs), `android`
+  (launcher only). No game rules outside `core`.
+* Code, code comments and new docs in English. Existing German docs
+  (e.g. `docs/konzept.md`, `docs/GAMEPLAY_RULES.md`, `CHANGELOG.md`)
+  stay German; Fastlane `de-DE` German, `en-US` English.
+* Tests: `./gradlew :core:test`; maze balance: `./gradlew :core:balanceTest`.
+* Look at the game with trial runs, which save PNG screenshots:
+  `./gradlew desktop:trial -Ptrial="--out DIR [--level N] [--auto M] [--seed S] [--shots 1,4,9] [--steer t:DIR,...] [--tap t:X:Y,...] [--size WxH] [--density D]"`
+  (options in `README.md`).
+* Mazes are generated, not hand-edited: `python3 tools/mazegen.py --write`.
+  Sounds are synthesised: `python3 tools/sfxgen.py`. Figures are painted
+  in code (`core/.../render/Art.java`); there are no image assets for them.
+* Figures must be own designs and must not resemble characters of any
+  existing commercial game. Store texts name no other games or trademarks.
+* Commit only locally on a work branch; push only when the owner says so.
+  Never commit `.idea/`.
+* No dates, timestamps, device names, personal names or emails in
+  committed text.
+* Never run device tests on the owner's personal phone without asking.
+  Use an own headless emulator (AVD `MazeFlux_Test`).

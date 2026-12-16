@@ -1,1 +1,1 @@
-Open-source maze chase game: collect energy, dodge corrupted processes.
+Portrait maze chase: eat the dots, build flow, outrun four chasers.

@@ -1,7 +1,7 @@
 # Architektur
 
 Dieses Dokument beschreibt den Modulaufbau und die wichtigsten
-Architekturentscheidungen von MazeFlux (Stand Sitzung 7).
+Architekturentscheidungen von MazeFlux.
 
 ## Module
 
@@ -9,8 +9,9 @@ Architekturentscheidungen von MazeFlux (Stand Sitzung 7).
 |-----------|----------------------------------------------------------------|
 | `core`    | Gesamte Spiellogik, Rendering und Screens, plattformunabhängig |
 | `android` | Nur Android-Einstiegspunkt und Plattformintegration            |
-| `desktop` | Nur Desktop-Einstiegspunkt für Entwicklung und Debugging       |
-| `assets`  | Gemeinsame Laufzeit-Assets (Level, Sounds)                     |
+| `desktop` | Desktop-Einstiegspunkt für Entwicklung (`DesktopLauncher`) und automatisierte Probeläufe (`TrialLauncher`) |
+| `assets`  | Gemeinsame Laufzeit-Assets (Level, Sounds, Schrift)            |
+| `tools`   | Python-Skripte, die Labyrinthe (`mazegen.py`) und Sounds (`sfxgen.py`) erzeugen |
 
 Regel: Die Module `android` und `desktop` enthalten keinerlei
 Spielregeln (Gegnerverhalten, Kollisionen, Punkte, Levelzustände).
@@ -22,23 +23,30 @@ Sie initialisieren lediglich das libGDX-Backend und übergeben an
 | Paket     | Inhalt                                                          |
 |-----------|-----------------------------------------------------------------|
 | `level`   | Levelmodell (`TileMap`, `TileType`, `Level`, `GridPosition`) und strikter Parser (`LevelParser`) |
-| `sim`     | Deterministische Simulation (`GameSimulation`, `PlayerActor`, `EnemyActor`, `EnemyType`, `EnemyState`, `GameState`, `DifficultySettings`, `DistanceField`, `GameEventListener`) |
-| `input`   | Eingabezuordnung (Tastatur, Wischgesten) über `DirectionListener` |
-| `render`  | Darstellung von Level und HUD (`LevelRenderer`, `HudRenderer`)  |
+| `sim`     | Deterministische Simulation (`GameSimulation`, `Player`, `Enemy`, `EnemyType`, `GameState`, `DifficultySettings`, `Direction`, `GameEventListener`) und Computerspieler (`AutoPlayer`) |
+| `input`   | Wischsteuerung (`SwipeTracker`, `SwipeInput`), Tastatur (`KeyboardController`), Zurück-Taste (`BackKeyFilter`) |
+| `render`  | In Code gemalte Grafik (`Painter`, `Art`, `Palette`), Zeichnen (`Brush`, `WorldRenderer`, `Hud`, `Effects`), Schrift und Skalierung (`UiFont`, `UiScale`, `SafeInsets`) |
 | `screens` | Bildschirmfluss (Menü, Spiel, Levelauswahl, Einstellungen, Highscores, Über, Lizenzen) |
 | `save`    | Lokale Speicherung hinter der `KeyValueStore`-Abstraktion (Einstellungen, Highscores, Fortschritt) |
 | `audio`   | Soundeffekte hinter der `SoundPlayer`-Abstraktion               |
+| `haptics` | Haptisches Feedback hinter der `Haptics`-Abstraktion            |
 
 ## Zentrale Entscheidungen
 
 ### Fester Simulationsschritt und Determinismus
 
-Die Simulation läuft mit einem festen Zeitschritt von 1/60 s
-(`GameSimulation`). Der Renderer akkumuliert die Frame-Zeit und führt
-ganze Simulationsschritte aus; dadurch ist das Spielverhalten
-framerateunabhängig. Zufall wird ausschließlich über injizierbare
-Seeds verwendet, sodass gleiche Level, Eingaben und Seeds identische
-Läufe erzeugen. Beides ist durch Unit-Tests abgesichert.
+Die Simulation läuft mit einem festen Zeitschritt von 1/120 s
+(`GameSimulation.STEP`). `advance(delta)` sammelt die Frame-Zeit und
+führt ganze Schritte aus; das Spielverhalten ist dadurch
+framerateunabhängig. Der Zufall ist ein kleiner SplitMix64-Generator,
+dessen Zustand Teil der Simulation ist; gleiche Level, Eingaben und
+Seeds erzeugen identische Läufe, und `GameSimulation.copy()` liefert
+eine unabhängige Kopie, die exakt wie das Original weiterläuft (für
+vorausschauende Computerspieler).
+
+Spieler und Gegner merken sich ihre Position vor dem letzten Schritt;
+der `WorldRenderer` interpoliert mit `GameSimulation.alpha()`, damit
+die Bewegung auch bei 90/120 Hz gleichmäßig wirkt.
 
 ### Testbarkeit ohne Plattform
 
@@ -47,46 +55,86 @@ Die Spiellogik hängt nicht von laufendem libGDX oder Android ab:
 * `KeyValueStore` abstrahiert die Speicherung; Tests verwenden
   `InMemoryKeyValueStore`, die Laufzeit `PreferencesKeyValueStore`
   (libGDX Preferences, keine Berechtigungen).
-* `SoundPlayer` abstrahiert Audio; die Simulation meldet Ereignisse
-  über `GameEventListener`, die Plattformschicht spielt Sounds und
-  speichert Highscores/Fortschritt.
-* Alle Regeln (Bewegung, Gegner, Punkte, Zustände) sind headless
-  testbar (JUnit 5 im `core`-Modul).
+* `SoundPlayer` abstrahiert Audio, `Haptics` die Vibration (Android:
+  View-Haptik ohne Berechtigung; Desktop und Tests: `Haptics.NO_OP`).
+* Die Simulation meldet Ereignisse (Punkt, Kugel, Jäger gefressen,
+  Treffer, Flow-Stufe, Edelstein, Zusatzleben, Level geschafft,
+  Game-over) über `GameEventListener`. Der `GameScreen` setzt sie in
+  Sounds, Effekte, Haptik, Highscores und Levelfortschritt um.
+* Alle Regeln sind headless mit JUnit 5 testbar
+  (`./gradlew :core:test`).
 
 ### Zustandsverwaltung
 
-Spielzustände (`GameState`: bereit, laufend, pausiert, Level
-geschafft, Game-over) werden zentral in der Simulation verwaltet. Pause
-hält die Simulation vollständig an; beim App-Fokusverlust pausiert das
-Spiel automatisch (`GameScreen.pause()`).
+Spielzustände (`GameState`: bereit, laufend, Treffer, Level geschafft,
+Game-over, pausiert) werden zentral in der Simulation verwaltet. Pause
+hält die Simulation vollständig an; beim Fokusverlust der App
+pausiert das Spiel automatisch (`GameScreen.pause()`). Der
+`GameScreen` führt einen Lauf von Level zu Level weiter; nach dem
+zehnten Labyrinth beginnen die Labyrinthe von vorn
+(`GameScreen.mazeOf`), die Schwierigkeit (`DifficultySettings`) steigt
+bis Level 12.
 
-Die Simulation läuft mit festem 60-Hz-Zeitschritt. Spieler und Gegner
-merken sich ihre Position vor dem letzten Schritt; der `LevelRenderer`
-interpoliert zwischen beiden Positionen mit
-`GameSimulation.interpolationAlpha()`, damit die Bewegung auch bei
-abweichender Bildwiederholrate (z. B. 90/120 Hz) gleichmäßig wirkt.
+### Steuerung
 
-Haptisches Feedback läuft über die Schnittstelle `Haptics`; der
-Android-Launcher liefert `AndroidHaptics` (View-Haptik, ohne
-Berechtigung), Desktop und Tests verwenden `Haptics.NO_OP`.
+`SwipeTracker` wertet die Fingerbewegung schon während des Wischens
+aus: Alle 14 dp in einer klaren Richtung wird ein Richtungswunsch
+gemeldet, sodass ein Strich mehrere Kurven steuern kann. `Player`
+puffert Wünsche 0,5 s, biegt überall innerhalb der Kreuzungskachel ab
+und schneidet dabei die Kurve. Einzelheiten in
+`docs/GAMEPLAY_RULES.md`.
 
-`MazeViewport` bestimmt Kachelgröße und Position des Labyrinths:
-Kleine Labyrinthe werden eingepasst und zentriert. Kacheln werden aber
-nie kleiner als 26 dp, solange das Labyrinth entlang der anderen Achse
-noch passt; die überstehende Achse scrollt dann zentriert auf den
-Spieler. Der `LevelRenderer` beschneidet das gescrollte Labyrinth auf
-die Spielfläche und zeigt Gegner außerhalb mit Randpfeilen an.
+### Grafik ohne Bilddateien
+
+Es gibt keine Bilddateien für Figuren oder Labyrinth. `Painter` ist
+ein kleiner Software-Rasterer, der Formen aus vorzeichenbehafteten
+Distanzfunktionen (Kreis, Ellipse, abgerundetes Rechteck, Kapsel,
+Polygon, Vereinigung, Differenz, Umriss) mit Kantenglättung füllt. `Art` malt
+damit beim Start alle Sprites einmal in 128×128-Texturen
+(Mipmaps, vormultipliziertes Alpha): Spieler (Kugel), die vier Jäger
+(Kasten, Pfeil, Krabbe, Stern), Glühen, Funken, Ring, Edelstein. Die
+Formen sind weiß mit eingebackener Schattierung und werden beim
+Zeichnen eingefärbt (`Palette`, eigene Wandfarbe je Level). Das
+Labyrinth wird je Level und Kachelgröße einmal als Textur gemalt
+(`Art.paintMaze`).
+
+`Brush` zeichnet Sprites zentriert, gefärbt, skaliert und gedreht,
+normal oder additiv (Glühen). `WorldRenderer` zeichnet Labyrinth,
+Punkte, Kugeln, Edelstein, Jäger und Spieler; `Effects` verwaltet
+Partikel, aufsteigende Punktzahlen, Bildschirmwackeln und Blitze;
+`Hud` zeichnet die obere Leiste (Punkte, Level, Leben, Flow, Bestwert,
+Pause-Schaltfläche) und die Meldungskarten. Das Labyrinth wird in die
+Fläche unter der Leiste eingepasst und zentriert; `SafeInsets` hält
+Abstand zu Display-Aussparungen.
+
+### Sounds
+
+Alle Soundeffekte (`assets/sounds/*.wav`, 22 050 Hz, mono) erzeugt
+`tools/sfxgen.py` aus einfachen Wellenformen; es gibt keine fremden
+Aufnahmen. `SoundEffect` ordnet jedem Ereignis eine Datei zu.
 
 ### Gegnerverhalten
 
-Gegner sind deterministische Zustandsautomaten (`EnemyState`) mit
-BFS-Distanzfeld-Wegfindung. Vier Typen (`EnemyType`) unterscheiden
-sich in der Zielberechnung; sofortige Umkehr ist nur bei
-Zustandswechseln erlaubt.
+Gegner entscheiden an Kachelmitten über die nächste Kachel; die
+Entscheidungslogik liegt in `GameSimulation`. Vier Typen
+(`EnemyType`) unterscheiden sich in der Zielwahl; Rückweg in den
+Zwinger und Ausgang durch das Tor nutzen Breitensuche-Distanzfelder.
+
+### Automatisierte Probeläufe
+
+`desktop/src/main/java/de/mazeflux/desktop/TrialLauncher.java` startet
+das echte Spiel in einem unsichtbaren Fenster mit fester Frame-Zeit
+(1/60 s), steuert es auf Wunsch per `AutoPlayer`, geplanten Wünschen
+oder Tipps und speichert Bildschirmfotos als PNG
+(`./gradlew desktop:trial -Ptrial="..."`, Optionen in `README.md`).
+Dazu bietet `MazeFluxGame` die Einhängepunkte `autoPlayer()` und
+`randomSeed()`.
 
 ## Abhängigkeiten
 
 * libGDX (Apache-2.0) als einzige Laufzeitbibliothek, inklusive der
   FreeType-Erweiterung `gdx-freetype` für die Schriftdarstellung
 * JUnit 5 nur im Testumfang
+* Python 3 (nur Standardbibliothek) für die Generatorskripte in
+  `tools/`; nicht für den Build nötig
 * keine Netzwerk-, Analytics- oder proprietären Abhängigkeiten

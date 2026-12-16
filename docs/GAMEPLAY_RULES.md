@@ -1,128 +1,193 @@
 # Spielregeln und Balancing
 
 Dieses Dokument beschreibt die Spielregeln von MazeFlux und die
-Schwierigkeitskurve der zehn mitgelieferten Level (Stand Sitzung 5).
+Schwierigkeitskurve. Maßgeblich ist der Code in
+`core/src/main/java/de/mazeflux/core/sim/` (`GameSimulation`,
+`Player`, `Enemy`, `EnemyType`, `DifficultySettings`); die Zahlen hier
+sind daraus abgeleitet.
 
-## Grundregeln
+## Ziel
 
-* Der Spieler bewegt sich mit konstant 4,0 Kacheln/s durch das
-  Labyrinth und sammelt alle normalen Sammelobjekte, um das Level
-  abzuschließen.
-* Richtungswünsche werden gepuffert und an der nächsten passenden
-  Kreuzung ausgeführt. Ein Wunsch verfällt, wenn der Spieler seitdem
-  mehr als 2,5 Kacheln gelaufen ist, ohne abbiegen zu können. Kommt
-  ein Abbiegewunsch bis zu 0,3 Kacheln nach einer passenden Kreuzung,
-  wird noch an dieser Kreuzung abgebogen.
-* Kontakt mit einem gefährlichen Gegner kostet ein Leben; beim
-  Verlust des letzten Lebens endet das Spiel (Game-over).
-* Nach einem Lebensverlust beginnt das Spiel wieder mit einer
-  Scatter-Phase, wie bei einem Levelstart. Eine unterbrochene
-  Chase-Phase läuft nicht weiter, sonst würden die Gegner den
-  Spieler direkt nach dem Neustart erneut jagen.
+Der Spieler (eine runde grüne Leuchtfigur) frisst alle Punkte eines
+Labyrinths, um das Level abzuschließen. Vier Jäger versuchen, ihn zu
+berühren. Energiekugeln drehen den Spieß für kurze Zeit um.
+
+Ein Lauf geht ohne Unterbrechung von Level zu Level: Nach
+„GESCHAFFT!“ startet nach 2,2 s das nächste Level, Punkte und Leben
+werden übernommen. Nach dem zehnten Labyrinth wiederholen sich die
+Labyrinthe, die Schwierigkeit steigt bis Level 12 weiter und bleibt
+danach gleich. Nach einem Game-over startet ein Tipp das aktuelle Level
+neu, mit 3 Leben und 0 Punkten.
+
+## Simulation
+
+* Die Simulation läuft in festen Schritten von 1/120 s und ist
+  deterministisch: gleiches Level, gleiche Eingaben und gleicher Seed
+  ergeben denselben Lauf. Der Zufall (Zufallsgenerator SplitMix64)
+  steckt im Simulationszustand, sodass eine Kopie
+  (`GameSimulation.copy()`) exakt so weiterläuft wie das Original.
+* Zustände (`GameState`): `READY` (Countdown), `RUNNING`, `DYING`
+  (Treffer-Animation), `LEVEL_CLEAR`, `GAME_OVER`, `PAUSED`.
 * Zu Beginn jedes Levels und nach jedem Lebensverlust läuft ein
-  Bereit-Countdown von 2,0 s („BEREIT“): Spieler und Gegner stehen
-  still, eine Richtung kann aber schon gewählt werden und wird mit dem
-  Ende des Countdowns ausgeführt. Gegner starten mindestens 6 Kacheln
-  Laufweg vom Spieler entfernt.
-* Energieobjekte machen alle aktiven Gegner für begrenzte Zeit
-  verwundbar; verwundbare Gegner sind langsamer, fliehen und können
-  ausgeschaltet werden. Ausgeschaltete Gegner kehren mit 6,0
-  Kacheln/s zu ihrem Startpunkt zurück und steigen nach einer kurzen
-  Wartezeit wieder ein.
-* Teleport-Paare (`T`) verbinden zwei Kacheln: Erreicht der Spieler
-  ein Teleport-Feld, erscheint er auf dem verbundenen Feld und läuft
-  in seiner bisherigen Richtung weiter. Das Zielportal ist erst
-  wieder aktiv, wenn der Spieler es verlassen hat. Gegner nutzen
-  Teleporter nicht; sie planen ihre Wege ausschließlich über das
-  Labyrinth.
+  Countdown von 1,8 s. Alle Figuren stehen still; eine schon gewählte
+  Richtung wird sofort übernommen, sodass die erste Bewegung mit dem
+  Spielstart beginnt.
 
-## Punkte
+## Steuerung
 
-| Ereignis                          | Punkte |
-| --------------------------------- | ------ |
-| Normales Sammelobjekt             | 10     |
-| Energieobjekt                     | 50     |
-| Verwundbaren Gegner ausschalten   | 200    |
+* Der Spieler läuft mit 5,0 Kacheln/s (plus Flow-Bonus, siehe unten)
+  und hält an Wänden an.
+* Richtungswünsche werden 0,5 s lang aufbewahrt. Ein Wisch kurz vor
+  einer Kreuzung biegt dort ab.
+* Abgebogen wird irgendwo innerhalb der Kreuzungskachel, vor oder nach
+  ihrer Mitte. Die Figur schneidet dabei die Kurve: Sie läuft schon in
+  die neue Richtung und gleitet gleichzeitig zurück auf die Mittellinie
+  des Gangs.
+* Umkehren geht immer sofort.
+* Wischsteuerung (`SwipeTracker`) reagiert, während der Finger sich
+  noch bewegt: Sobald er 14 dp in einer klaren Richtung zurückgelegt
+  hat (längere Achse mindestens 1,15-mal so lang wie die andere), wird
+  diese Richtung gemeldet und die Messung beginnt von dort neu. Ein
+  einziger Strich kann so mehrere Kurven nacheinander steuern. Eine
+  Berührung mit weniger als 10 dp Weg ohne Lenkung gilt als Tipp.
+* Am Desktop steuern Pfeiltasten bzw. WASD.
+* Pause über die Pause-Schaltfläche in der oberen Leiste, die
+  Leertaste/P am Desktop oder automatisch beim Verlassen der App.
+  Zurück bzw. Escape pausiert zuerst; ein zweites Zurück beendet den
+  Lauf, trägt den Punktestand ein und führt ins Menü. Ein Wisch in der
+  Pause setzt das Spiel fort und lenkt zugleich.
+
+## Labyrinth
+
+* Alle Labyrinthe sind 15×27 Kacheln groß (Hochformat) und werden von
+  `tools/mazegen.py` erzeugt (siehe `docs/LEVEL_FORMAT.md`).
+* In der Mitte liegt der Zwinger der Jäger mit einem Tor (`=`), das
+  nur Jäger passieren.
+* Tunnel (`T`) an beiden Enden der mittleren Reihe verbinden linken und
+  rechten Rand. Spieler und Jäger nutzen sie; Jäger sind im Tunnel und
+  kurz davor auf 55 % ihres Tempos gebremst.
+
+## Die Jäger
+
+Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
+(`EnemyType`):
+
+| Typ | Aussehen | Jagdverhalten |
+| --- | -------- | ------------- |
+| `BRUTE` | roter Kasten mit Augenbrauen | läuft direkt auf den Spieler zu |
+| `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 7 Kacheln voraus) und schneidet ihm den Weg ab |
+| `PINCER` | bernsteinfarbene Krabbe | zielt auf den Punkt gegenüber dem nächsten anderen jagenden Jäger, gespiegelt am Spieler; zwei Jäger bilden so eine Zange |
+| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler in einem geraden, freien Gang (höchstens 9 Kacheln), stürmt er mit 130 % Tempo auf ihn zu |
+
+* Jäger entscheiden nur an Kachelmitten über die nächste Kachel und
+  kehren nie von sich aus um. Bei einem Wechsel zwischen Scatter und
+  Chase sowie beim Fressen einer Energiekugel drehen alle aktiven
+  Jäger einmal um.
+* **Wellen:** Die Jäger wechseln zwischen Scatter (jeder zieht sich in
+  seine Ecke zurück) und Chase (Jagd). Es gibt vier Wellen aus Scatter
+  und Chase; danach jagen sie dauerhaft. Die Wellenuhr steht still,
+  solange ein Jäger verängstigt ist.
+* **Zwinger:** Jäger, die im Zwinger starten, werden nacheinander im
+  Abstand der Freigabezeit entlassen und laufen durch das Tor hinaus.
+  Nach einem Lebensverlust beträgt der Abstand nur 60 %.
+
+## Energiekugeln und Jäger fressen
+
+* Eine Energiekugel (`o`, 50 Punkte) macht alle Jäger, die nicht
+  gerade gefressen zurücklaufen, für die Verängstigungszeit des Levels
+  blau und fressbar. Verängstigte Jäger sind langsamer und wählen an
+  Kreuzungen zufällig. In den letzten 2 s blinken sie.
+* Gefressene Jäger bringen nacheinander 250, 500, 1000 und 2000
+  Punkte (Kette, beginnt mit jeder Kugel neu). Nach jedem gefressenen
+  Jäger hält das Spiel 0,35 s an.
+* Ein gefressener Jäger wird zu einem leuchtenden Kern, der mit 11
+  Kacheln/s in den Zwinger zurückkehrt, dort 0,5 s ruht und dann
+  wieder hinausläuft.
+* Berührung (Abstand unter 0,62 Kacheln) mit einem gefährlichen Jäger
+  kostet ein Leben. Danach beginnt die Runde neu: Spieler und Jäger
+  zurück auf ihre Startplätze, Wellen von vorn, Flow auf 0; gefressene
+  Punkte bleiben gefressen.
+
+## Flow
+
+Punkte ohne Pause zu fressen baut *Flow* auf:
+
+* Je 8 Punkte in Folge steigt der Flow um eine Stufe, höchstens bis
+  Stufe 4.
+* Ein Punkt bringt 10 × (1 + Flow-Stufe) Punkte, also 10 bis 50.
+* Jede Flow-Stufe macht den Spieler 3,5 % schneller (bis 5,7
+  Kacheln/s).
+* Vergehen 0,55 s ohne gefressenen Punkt, endet der Flow. Eine
+  Energiekugel hält den Flow am Leben, zählt aber nicht als Punkt.
+
+## Bonus-Edelstein
+
+Nach 35 % und nach 75 % der gefressenen Punkte erscheint ein
+Edelstein auf dem Startplatz des Spielers und bleibt 9 s liegen. Er
+bringt 300 + 200 × (Level − 1) Punkte.
+
+## Punkte und Leben
+
+| Ereignis | Punkte |
+| -------- | ------ |
+| Punkt | 10 × (1 + Flow-Stufe) |
+| Energiekugel | 50 |
+| Jäger fressen (1./2./3./4. je Kugel) | 250 / 500 / 1000 / 2000 |
+| Edelstein | 300 + 200 × (Level − 1) |
 
 * Startleben: 3, Maximum: 5.
-* Zusatzleben: jedes Mal, wenn der Punktestand ein Vielfaches von
-  2000 überschreitet (bis zum Maximum von 5 Leben).
-* Punkte und Leben werden beim Levelabschluss ins nächste Level
-  übernommen. Nach einem Game-over startet das aktuelle Level mit
-  frischem Punktestand und frischen Leben.
+* Zusatzleben: alle 10 000 Punkte (solange das Maximum nicht erreicht
+  ist).
 
 ## Schwierigkeitskurve
 
-Die Schwierigkeit steigt linear über die zehn Level. Level 1
-entspricht den Werten der früheren Sitzungen. Pro Level ändern sich:
+Das Spielertempo bleibt in allen Leveln gleich, damit sich die
+Steuerung nie anders anfühlt. Pro Level ändern sich
+(`DifficultySettings`, ab Level 12 konstant):
 
-* Gegnergeschwindigkeit: +0,05 Kacheln/s
-* Geschwindigkeit verwundbarer Gegner: +0,05 Kacheln/s
-* Verwundbarkeitsdauer: -0,5 s
-* Scatter-Phase: -0,3 s
-* Chase-Phase: +1,0 s
-* Respawn-Wartezeit: -0,05 s
+* Jägertempo: 3,75 Kacheln/s + 0,1 pro Level
+* Tempo verängstigter Jäger: 2,5 Kacheln/s + 0,05 pro Level
+* Verängstigungszeit: 7,0 s − 0,55 s pro Level, mindestens 2,0 s
+* Freigabeabstand im Zwinger: 4,0 s − 0,3 s pro Level, mindestens 1,2 s
+* Scatter: 7,0 s − 0,4 s pro Level, mindestens 3,0 s; die dritte Welle
+  hat 70 %, die vierte 50 % davon
+* Chase: 18 s + 1 s pro Level
 
-| Level | Gegner-Tempo | Verwundbar-Tempo | Verwundbar (s) | Scatter (s) | Chase (s) | Respawn (s) | Gegneranzahl | Teleport |
-| ----- | ------------ | ---------------- | -------------- | ----------- | --------- | ----------- | ------------ | -------- |
-| 1     | 3,50         | 2,20             | 6,0            | 7,0         | 20,0      | 2,00        | 2            | ja       |
-| 2     | 3,55         | 2,25             | 5,5            | 6,7         | 21,0      | 1,95        | 3            | nein     |
-| 3     | 3,60         | 2,30             | 5,0            | 6,4         | 22,0      | 1,90        | 3            | ja       |
-| 4     | 3,65         | 2,35             | 4,5            | 6,1         | 23,0      | 1,85        | 3            | nein     |
-| 5     | 3,70         | 2,40             | 4,0            | 5,8         | 24,0      | 1,80        | 4            | ja       |
-| 6     | 3,75         | 2,45             | 3,5            | 5,5         | 25,0      | 1,75        | 4            | nein     |
-| 7     | 3,80         | 2,50             | 3,0            | 5,2         | 26,0      | 1,70        | 4            | ja       |
-| 8     | 3,85         | 2,55             | 2,5            | 4,9         | 27,0      | 1,65        | 4            | nein     |
-| 9     | 3,90         | 2,60             | 2,0            | 4,6         | 28,0      | 1,60        | 4            | ja       |
-| 10    | 3,95         | 2,65             | 1,5            | 4,3         | 29,0      | 1,55        | 4            | ja       |
+| Level | Jäger | Verängstigt-Tempo | Verängstigt (s) | Freigabe (s) | Scatter (s) | Chase (s) |
+| ----- | ----- | ----------------- | --------------- | ------------ | ----------- | --------- |
+| 1     | 3,75  | 2,50              | 7,00            | 4,0          | 7,0         | 18        |
+| 2     | 3,85  | 2,55              | 6,45            | 3,7          | 6,6         | 19        |
+| 3     | 3,95  | 2,60              | 5,90            | 3,4          | 6,2         | 20        |
+| 4     | 4,05  | 2,65              | 5,35            | 3,1          | 5,8         | 21        |
+| 5     | 4,15  | 2,70              | 4,80            | 2,8          | 5,4         | 22        |
+| 6     | 4,25  | 2,75              | 4,25            | 2,5          | 5,0         | 23        |
+| 7     | 4,35  | 2,80              | 3,70            | 2,2          | 4,6         | 24        |
+| 8     | 4,45  | 2,85              | 3,15            | 1,9          | 4,2         | 25        |
+| 9     | 4,55  | 2,90              | 2,60            | 1,6          | 3,8         | 26        |
+| 10    | 4,65  | 2,95              | 2,05            | 1,3          | 3,4         | 27        |
+| 11    | 4,75  | 3,00              | 2,00            | 1,2          | 3,0         | 28        |
+| 12+   | 4,85  | 3,05              | 2,00            | 1,2          | 3,0         | 29        |
 
-Die Tabelle wird aus `DifficultySettings.forLevel` abgeleitet
-(lineare Formeln, gerundet auf zwei Nachkommastellen).
+Jäger bleiben damit stets langsamer als der Spieler (5,0 Kacheln/s);
+nur ein stürmender `DRIFTER` ist schneller. Zusätzlich steigt die Zahl
+der Jäger über die Labyrinthe: Level 1 hat zwei, Level 2 und 3 haben
+drei, ab Level 4 sind alle vier im Spiel.
 
-Zusätzlich wachsen die Labyrinthe von 13x11 (Level 1) auf 21x18
-Kacheln (Level 10) und erhalten mehr Kreuzungen. Gegner bleiben in
-allen Leveln langsamer als der Spieler (4,0 Kacheln/s), damit jedes
-Level fair lösbar ist. Die Kurve wird durch
-`DifficultySettingsTest` automatisiert geprüft; die Lösbarkeit aller
-Level prüft `LevelSolvabilityTest`.
+## Prüfungen
 
-## Levelaufbau
-
-Schwierigkeit soll aus Gegnertempo, Gegneranzahl und kürzerer
-Verwundbarkeit entstehen, nicht aus Fallen. Deshalb gilt für alle
-Level (geprüft durch `AssetLevelValidationTest`):
-
-* Keine Sackgasse ist tiefer als 2 Kacheln. Tiefe Sackgassen, an
-  deren Ende oft ein Energieobjekt lag, waren in Messungen die
-  häufigste Todesursache und machten Level 4, 6 und 8 schwerer als
-  ihre Nachfolger.
-* Gegner starten mindestens 6 Kacheln Laufweg vom Spieler entfernt.
-
-## Balance-Prüfung
-
-`./gradlew :core:balanceTest` spielt jedes Level unter den echten
-Regeln (3 Leben, Schwierigkeit des Levels) mit simulierten
-Testspielern (`LookaheadPlayer`): Sie spielen an jeder Kreuzung jede
-Richtung auf Kopien der Simulation voraus. Die Vorausschau steht für
-das Können; zufällige Startverzögerung und gelegentliche
-Fehlentscheidungen machen die Läufe unabhängig voneinander. Geprüft
-wird:
-
-* Spielbarkeit: Ein geübter Spieler (1 s Vorausschau) gewinnt jedes
-  Level in der großen Mehrheit der Läufe.
-* Steigende Schwierigkeit: Die verlorenen Leben eines schwächeren
-  Spielers steigen mit der Levelnummer (Rangkorrelation, zweite
-  Hälfte schwerer als erste).
-
-Messung zum Stand dieser Kurve (80 Läufe je Level und Könnensstufe,
-0,5 s / 0,75 s / 1 s Vorausschau gemittelt):
-
-| Level | 1    | 2    | 3    | 4    | 5    | 6    | 7    | 8    | 9    | 10   |
-| ----- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
-| Verlorene Leben je Lauf | 0,04 | 0,17 | 0,21 | 0,34 | 0,34 | 0,65 | 0,75 | 0,78 | 0,85 | 1,10 |
-| Gewinnquote bei 1 s | 100 % | 100 % | 100 % | 100 % | 100 % | 98 % | 100 % | 96 % | 99 % | 96 % |
-
-Der `AutoPilot` des Desktop-Solvers eignet sich dafür nicht: Seine
-Ergebnisse reagieren kaum auf das Gegnertempo (er verlor Level 2
-selbst gegen Gegner mit 1,5 Kacheln/s), sein Durchspieltest nutzt 5
-Leben und bis zu 500 Versuche.
+* `./gradlew :core:test` prüft alle Leveldateien
+  (`AssetLevelValidationTest`, `LevelSolvabilityTest`) und die Regeln
+  oben (`GameSimulationTest`), darunter Abbiegen, Flow, Kette,
+  Zwinger, Edelstein, Pause und Kopien der Simulation.
+* `GameSimulationTest` lässt außerdem den Computerspieler
+  (`AutoPlayer`) das erste Labyrinth spielen; er muss es in der Regel
+  schaffen.
+* `./gradlew :core:balanceTest` (etwa eine halbe Minute) lässt einen
+  vorausschauenden Testspieler (`LookaheadPlayer`, probiert alle
+  Richtungen auf Kopien der Simulation) jedes Labyrinth sechsmal
+  spielen und meldet Labyrinthe, in denen er selten gewinnt oder viele
+  Leben verliert.
+* Wie sich das Spiel anfühlt und aussieht, wird mit Probeläufen
+  geprüft: `./gradlew desktop:trial` spielt das Spiel unsichtbar (auf
+  Wunsch mit dem `AutoPlayer`) und speichert Bildschirmfotos, siehe
+  `README.md`.

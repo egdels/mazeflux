@@ -37,7 +37,7 @@ test {
 }
 
 // Plays every shipped level with simulated test players and checks
-// that all levels are playable and the difficulty rises.
+// that every maze is playable without heavy losses.
 tasks.register('balanceTest', Test) {
     description = 'Checks playability and difficulty progression of the shipped levels.'
     group = 'verification'

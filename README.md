@@ -1,8 +1,10 @@
 # MazeFlux
 
 MazeFlux is an open-source maze chase game for Android. You steer a
-small autonomous unit through digital network mazes, collect energy
-fragments and avoid corrupted system processes.
+round green glow through neon mazes, eat every dot and keep out of the
+way of four chasers that each hunt in their own way. Energy orbs turn
+the tables for a few seconds, and eating dots without a gap builds up
+*flow*, which multiplies your points.
 
 * fully offline, no ads, no telemetry, no in-app purchases
 * no Android permissions required
@@ -10,10 +12,12 @@ fragments and avoid corrupted system processes.
 * built with Java, [libGDX](https://libgdx.com/) and Gradle
 * intended for release on F-Droid
 
-Project status: **Session 7 – Android hardening and F-Droid
-preparation.** The game is feature complete: ten levels, four enemy
-types, full screen flow, audio and local persistence. Remaining work
-before 1.0: screenshots, real device testing and the final review.
+Project status: the gameplay, art, mazes and sounds were rebuilt from
+scratch for version 1.0 (see [CHANGELOG.md](CHANGELOG.md)). Ten
+generated portrait mazes, four chasers, flow combo, bonus gem, extra
+lives, full screen flow, audio and local persistence. All art is
+painted in code at startup and all sounds are synthesised by a script
+in this repository; there are no image files for the figures.
 
 ## Modules
 
@@ -22,7 +26,8 @@ before 1.0: screenshots, real device testing and the final review.
 | `core`    | All game logic, platform independent, unit tested         |
 | `android` | Android launcher and platform integration only            |
 | `desktop` | Desktop launcher for development, debugging and tests     |
-| `assets`  | Shared runtime assets (graphics, audio, levels)           |
+| `assets`  | Shared runtime assets (levels, sounds, font)              |
+| `tools`   | Python scripts that generate the mazes and the sounds     |
 
 ## Building
 
@@ -32,20 +37,19 @@ or set `ANDROID_HOME`.
 
 ```bash
 # run unit tests
-./gradlew test
+./gradlew :core:test
+
+# play every maze with a look-ahead test player (about half a minute)
+./gradlew :core:balanceTest
 
 # run the desktop build (development only); the window imitates a
 # phone in portrait, --landscape opens a large landscape window instead
 ./gradlew desktop:run
 ./gradlew desktop:run --args="--landscape"
 
-# check that every level is playable and the difficulty rises
-# (simulated test players, takes several minutes)
-./gradlew core:balanceTest
-
-# watch the auto-solver play through all levels (development only)
-# optional: -PsolverArgs="<startLevel> <speedFactor>"
-./gradlew desktop:runSolver
+# trial run: plays the game in a hidden window at a fixed frame time
+# and saves PNG screenshots (development only, see below)
+./gradlew desktop:trial -Ptrial="--out /tmp/shots --level 3 --auto 1 --shots 1,4,9"
 
 # build the Android debug APK
 ./gradlew android:assembleDebug
@@ -53,6 +57,39 @@ or set `ANDROID_HOME`.
 # build the unsigned Android release APK
 ./gradlew android:assembleRelease
 ```
+
+### Trial runs
+
+`desktop:trial` (`de.mazeflux.desktop.TrialLauncher`) starts the real
+game in an invisible window, advances it by exactly 1/60 s per frame
+and writes screenshots named `shot_NN_TTT.Ts.png` into the output
+directory. It exits after the last screenshot. Options, passed as one
+string in `-Ptrial="..."`:
+
+| Option | Meaning |
+|--------|---------|
+| `--out DIR` | output directory (required) |
+| `--level N` | start a game at level N; without it the menu is shown |
+| `--auto M` | the computer player (`AutoPlayer`) plays with caution margin M (0..3) |
+| `--seed S` | seed for the chasers' random choices (default 1) |
+| `--shots t1,t2,...` | game seconds at which screenshots are taken (default 1) |
+| `--steer t:DIR,...` | direction wishes at given seconds, DIR is `UP`, `DOWN`, `LEFT` or `RIGHT` |
+| `--tap t:X:Y,...` | taps at pixel positions (origin top left) at given seconds |
+| `--size WxH` | window size in pixels (default 1080x2340) |
+| `--density D` | display density used for UI scaling (default 2.75) |
+
+### Generated content
+
+```bash
+# regenerate the ten mazes into assets/levels/ (without --write: print only)
+python3 tools/mazegen.py --write
+
+# regenerate all sound effects into assets/sounds/
+python3 tools/sfxgen.py
+```
+
+Both scripts are deterministic (fixed seeds) and need only the Python
+standard library.
 
 See [docs/FDROID_BUILD.md](docs/FDROID_BUILD.md) for the F-Droid
 build instructions.

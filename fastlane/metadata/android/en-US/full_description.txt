@@ -1,19 +1,16 @@
-MazeFlux is an open-source maze chase game. You steer a small
-autonomous unit through digital network mazes, collect energy
-fragments and avoid corrupted system processes that hunt you with
-distinct behaviors.
+MazeFlux is an open-source maze chase game made for portrait screens. You steer a glowing green ball through neon mazes, eat every dot and stay clear of four chasers that each hunt you in their own way.
 
 Features:
 
-* 10 handcrafted levels with a documented difficulty curve
-* 4 clearly distinguishable enemy types (Hunter, Predictor,
-  Interceptor, Wanderer)
-* energy objects that make enemies vulnerable for a short time
-* teleport connections in selected levels
-* swipe controls, plus keyboard support on desktop builds
+* 10 portrait mazes; after that the game goes on with rising difficulty
+* 4 chasers with their own character: one charges straight at you, one cuts you off ahead, one teams up with another to close in from both sides, one roams around and rushes at you as soon as it spots you
+* energy orbs make the chasers edible for a short time, eating several in a row pays more and more
+* flow: eat without pausing to multiply your points and run faster
+* bonus gems and extra lives
+* swipe controls that react while your finger is still moving; steer through several turns in one stroke
+* tunnels between the left and right edge in many mazes
 * local highscore list and persistent level progress
-* self-made sound effects, fully mutable in the settings
-* deterministic, thoroughly unit-tested game logic
+* self-made graphics and sound effects; sound and vibration can be switched off
 
 MazeFlux is completely free software (GPL-3.0-or-later):
 

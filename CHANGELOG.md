@@ -6,6 +6,66 @@ dokumentiert. Das Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert (Neuaufbau)
+
+Spiellogik, Grafik, Labyrinthe und Sounds wurden von Grund auf neu
+gebaut. Die folgenden Abschnitte darunter beschreiben den Stand vor
+dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
+
+* Neue Simulation (`GameSimulation`, `Player`, `Enemy`) mit festem
+  Schritt von 1/120 s; der Zufall steckt als SplitMix64-Zustand in der
+  Simulation, sodass `GameSimulation.copy()` exakt weiterspielt
+* Steuerung: Richtungswünsche gelten 0,5 s, abgebogen wird überall in
+  der Kreuzungskachel mit Kurvenschneiden, Umkehren sofort; Spieler
+  läuft mit 5,0 Kacheln/s
+* Wischsteuerung (`SwipeTracker`, `SwipeInput`) reagiert schon während
+  der Fingerbewegung: alle 14 dp in klarer Richtung ein Lenkbefehl, ein
+  Strich kann mehrere Kurven steuern (ersetzt
+  `SwipeDirectionListener`)
+* Vier Jäger mit eigenem Jagdverhalten (`EnemyType`): `BRUTE` (direkt),
+  `DART` (schneidet an der nächsten Kreuzung ab), `PINCER` (Zange mit
+  einem zweiten Jäger), `DRIFTER` (streift umher, stürmt bei
+  Sichtkontakt); Scatter-/Chase-Wellen, danach Dauerjagd
+* Zwinger mit Tor (`=`, nur für Jäger) in der Labyrinthmitte; Jäger
+  werden nacheinander freigelassen, gefressene kehren als Kern zurück
+* Energiekugeln machen Jäger fressbar; Kette 250/500/1000/2000 Punkte
+  mit kurzem Innehalten nach jedem gefressenen Jäger
+* Flow: Punkte ohne Pause steigern alle 8 Punkte die Flow-Stufe (bis
+  4), die die Punkte je Punkt vervielfacht und den Spieler etwas
+  schneller macht; 0,55 s ohne Punkt beenden den Flow
+* Bonus-Edelstein nach 35 % und 75 % der Punkte; Zusatzleben alle
+  10 000 Punkte (höchstens 5 Leben)
+* Ein Lauf geht ohne Unterbrechung von Level zu Level; nach dem
+  zehnten Labyrinth wiederholen sich die Labyrinthe, die
+  Schwierigkeit steigt bis Level 12 weiter
+* Neue Schwierigkeitskurve (`DifficultySettings`): schnellere Jäger,
+  kürzere Verängstigung, schnellere Freigabe, kürzere Scatter-Phasen
+* Zehn neue Labyrinthe im Hochformat (15×27), erzeugt mit
+  `tools/mazegen.py`: spiegelsymmetrisch, ohne Sackgassen, mit
+  Zwinger und teils einem Tunnelpaar in der mittleren Zeile
+* Grafik wird vollständig im Code gemalt: `Painter` rastert Formen aus
+  Distanzfunktionen mit Kantenglättung, `Art` erzeugt daraus beim Start
+  alle Sprites; eigene Figuren (grüne runde Spielfigur, roter Kasten,
+  violetter Pfeil, bernsteinfarbene Krabbe, blauer Stern), Partikel,
+  Punktzahlen, Bildschirmwackeln (`Effects`), neue obere Leiste mit
+  Flow-Anzeige (`Hud`); ersetzt `LevelRenderer`, `HudRenderer` und
+  `MazeViewport`
+* Menüs mit leuchtendem Titel, Figurenparade und Pill-Schaltflächen,
+  die beim Loslassen auslösen; Pause, Level geschafft und Game-over
+  als Meldungskarten
+* Zwölf neue Soundeffekte, erzeugt mit `tools/sfxgen.py`; die sechs
+  alten Sounds entfallen
+* Neuer Desktop-Task `./gradlew desktop:trial`: spielt das Spiel
+  unsichtbar mit fester Frame-Zeit, optional mit Computerspieler
+  (`AutoPlayer`), und speichert Bildschirmfotos
+
+### Entfernt (Neuaufbau)
+
+* Desktop-Solver (`SolverLauncher`, `AutoPilot`, Task `runSolver`)
+* Alte Simulation (`PlayerActor`, `EnemyActor`, `EnemyState`,
+  `DistanceField`) samt zugehöriger Tests, darunter die
+  Balance-Prüfung mit `LookaheadPlayer`
+
 ### Geändert (Spielgefühl)
 
 * Neuer Spielzustand `READY`: Zu Beginn jedes Levels und nach jedem

@@ -8,6 +8,8 @@ Jede Datei muss selbst erstellt oder unter einer F-Droid-kompatiblen
 freien Lizenz verfügbar sein und in `../ASSET_LICENSES.md` dokumentiert
 werden.
 
-Stand Sitzung 6: enthalten sind die zehn Leveldateien
-(`levels/level01.txt` bis `levels/level10.txt`) sowie sechs selbst
-erzeugte Soundeffekte (`sounds/*.wav`).
+Enthalten sind die zehn Leveldateien (`levels/level01.txt` bis
+`levels/level10.txt`, erzeugt mit `../tools/mazegen.py`), die
+Soundeffekte (`sounds/*.wav`, erzeugt mit `../tools/sfxgen.py`) und die
+Schrift. Alle Figuren und das Labyrinth werden zur Laufzeit im Code
+gezeichnet und brauchen keine Bilddateien.

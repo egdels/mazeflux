@@ -19,7 +19,7 @@ from pathlib import Path
 
 W, H = 15, 27
 NODES_X = list(range(1, W, 2))          # 1,3,...,13
-NODES_Y = list(range(1, H, 2))          # 1,3,...,21
+NODES_Y = list(range(1, H, 2))          # 1,3,...,25
 CX, CY = W // 2, H // 2                 # 7, 11
 
 PEN_ROW = CY
@@ -201,12 +201,50 @@ def quality(tiles, target):
     return -abs(junctions - target) - 2 * penalty
 
 
+def bridges(tiles, tunnel):
+    """Number of corridor steps whose loss would cut the maze in two.
+
+    A part of the maze reachable through a single corridor is a trap: the
+    chasers can close it from one side."""
+    nodes = set(tiles)
+    if tunnel:
+        nodes |= {(x, TUNNEL_ROW) for x in list(range(0, 4)) + list(range(W - 4, W))}
+
+    def neighbours(t):
+        x, y = t
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = ((x + dx) % W, y + dy) if tunnel and y == TUNNEL_ROW else (x + dx, y + dy)
+            if n in nodes:
+                yield n
+
+    import sys
+    sys.setrecursionlimit(10000)
+    order, low, count = {}, {}, [0, 0]
+
+    def visit(t, parent):
+        order[t] = low[t] = count[0]
+        count[0] += 1
+        for n in neighbours(t):
+            if n == parent:
+                continue
+            if n in order:
+                low[t] = min(low[t], order[n])
+            else:
+                visit(n, t)
+                low[t] = min(low[t], low[n])
+                if low[n] > order[t]:
+                    count[1] += 1
+
+    visit(next(iter(sorted(nodes))), None)
+    return count[1]
+
+
 def make(seed, ratio, tunnel, enemies):
     target = 30
     best = None
     for s in range(seed * 1000, seed * 1000 + 300):
         candidate = build(s, ratio, tunnel)
-        q = quality(candidate, target)
+        q = quality(candidate, target) - 10 * bridges(candidate, tunnel)
         if best is None or q > best[0]:
             best = (q, candidate)
     tiles = best[1]
@@ -222,14 +260,14 @@ def make(seed, ratio, tunnel, enemies):
                    key=lambda t: abs(t[0] - cx) + abs(t[1] - cy) * 1.0
                    + (0 if t[1] in (3, H - 4) else 0.5))
         orbs.append(best)
-    return render(tiles, tunnel, enemies, player, orbs), stats(tiles)
+    return render(tiles, tunnel, enemies, player, orbs), (stats(tiles), bridges(tiles, tunnel))
 
 
 def main():
     out = Path(__file__).resolve().parent.parent / 'assets' / 'levels'
     for i, (seed, ratio, tunnel, enemies) in enumerate(LEVELS, start=1):
         rows, junctions = make(seed, ratio, tunnel, enemies)
-        print(f'level {i:02d}  seed={seed} ratio={ratio} junctions={junctions}')
+        print(f'level {i:02d}  seed={seed} ratio={ratio} junctions, bridges={junctions}')
         print('\n'.join(rows))
         print()
         if '--write' in sys.argv:
