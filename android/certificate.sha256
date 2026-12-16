@@ -1,2 +1,3 @@
 # The SHA-256 digest of the certificate the release APK is signed with (apksigner verify
-# --print-certs), on the line below. Empty: a tag release fails until it is filled in.
+# --print-certs). The same key signs the owner's other apps.
+ae322d3fb71afe21df4727e37a5c6803511d5a2fe1fc3135430cee0699fa1b34

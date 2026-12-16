@@ -1,0 +1,33 @@
+Categories:
+  - Arcade
+License: GPL-3.0-or-later
+AuthorName: egdels
+WebSite: https://github.com/egdels/mazeflux
+SourceCode: https://github.com/egdels/mazeflux
+IssueTracker: https://github.com/egdels/mazeflux/issues
+Changelog: https://github.com/egdels/mazeflux/releases
+
+AutoName: MazeFlux
+
+RepoType: git
+Repo: https://github.com/egdels/mazeflux
+Binaries: https://github.com/egdels/mazeflux/releases/download/v%v/MazeFlux-%v.apk
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 10000
+    commit: v1.0.0
+    subdir: android
+    gradle:
+      - yes
+    rm:
+      - android/libs
+    output: build/outputs/apk/release/android-release-unsigned.apk
+
+AllowedAPKSigningKeys: ae322d3fb71afe21df4727e37a5c6803511d5a2fe1fc3135430cee0699fa1b34
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: gradle.properties|appVersionCode=(\d+)|.|appVersion=(.+)
+CurrentVersion: 1.0.0
+CurrentVersionCode: 10000

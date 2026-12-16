@@ -3,13 +3,10 @@ plugins {
     id 'application'
 }
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
-}
-
+// Built for Java 17 with whatever JDK 17 or newer runs Gradle; the
+// packages bring that JDK's runtime (see packaging/packaging.gradle).
 compileJava {
+    options.release = 17
     options.encoding = 'UTF-8'
 }
 
@@ -35,6 +32,10 @@ dependencies {
 run {
     workingDir = rootProject.file('assets').path
     setIgnoreExitValue(true)
+    // -Dmazeflux.unlockAllLevels=true on the Gradle command line reaches the game.
+    System.properties.findAll { it.key.toString().startsWith('mazeflux.') }.each { key, value ->
+        systemProperty key.toString(), value
+    }
 }
 
 // Automated trial run: hidden window, fixed frame time, screenshots.

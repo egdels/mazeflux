@@ -23,7 +23,7 @@ def system = isMac ? 'macos' : isWindows ? 'windows' : 'linux'
 def mainClass = project.application.mainClass.get()
 def javaOptions = project.application.applicationDefaultJvmArgs
 
-// The Java this is built with becomes part of the game, with whatever holes it has. To be raised
+// The Java that runs Gradle (17 or newer) becomes part of the game, with whatever holes it has. To be raised
 // with every version of the game.
 def oldestJava = Runtime.Version.parse('17.0.17')
 
@@ -80,7 +80,7 @@ def runtime = tasks.register('runtime') {
         def found = Runtime.Version.parse(java.get().replaceFirst(/-LTS$/, ''))
         if (found < oldestJava) {
             throw new GradleException("The game would get Java $found, which is out of date. "
-                    + "Install JDK $oldestJava or newer and set it as the Java 17 toolchain.")
+                    + "Run Gradle with JDK $oldestJava or newer.")
         }
         files.system.delete { it.delete(out) }
         execute.run([
@@ -96,9 +96,10 @@ def runtime = tasks.register('runtime') {
     }
 }
 
-def register = { String name, String type, String folder ->
+def register = { String name, String type, String folder, String text ->
     tasks.register(name) {
         group = 'distribution'
+        description = text
         def execute = objects.newInstance(Executor)
         def files = objects.newInstance(FileTool)
         inputs.files(runtime, input)
@@ -132,16 +133,16 @@ def register = { String name, String type, String folder ->
             options += ['--license-file', rootProject.file('LICENSE').toString()]
             options += ['--linux-package-name', 'mazeflux', '--linux-shortcut',
                         '--linux-app-category', 'games',
-                        '--linux-menu-group', 'Game;ArcadeGame']
+                        '--linux-menu-group', 'Game;ArcadeGame;']
         }
         doLast {
             files.system.delete { it.delete(out) }
             execute.run(["${jdk.get()}/bin/jpackage$exe".toString(), '--type', type,
                          '--runtime-image', runtime.get().outputs.files.singleFile.toString(),
                          '--dest', out.get().toString()] + options)
-            if (type == 'dmg') { // there is one for each processor, and jpackage names both the same
-                def made = out.get().file("MazeFlux-${appVersion}.dmg").asFile
-                def named = out.get().file("MazeFlux-${appVersion}-macos-${appArch}.dmg").asFile
+            if (type in ['dmg', 'msi']) { // named by system and processor, as the other files
+                def made = out.get().file("MazeFlux-${appVersion}.${type}").asFile
+                def named = out.get().file("MazeFlux-${appVersion}-${system}-${appArch}.${type}").asFile
                 if (!made.renameTo(named)) {
                     throw new GradleException("Cannot rename $made")
                 }
@@ -149,8 +150,9 @@ def register = { String name, String type, String folder ->
         }
     }
 }
-register('appImage', 'app-image', 'app')
-register('installer', isMac ? 'dmg' : isWindows ? 'msi' : 'deb', 'installer')
+register('appImage', 'app-image', 'app', 'The game as a folder (macOS: an .app) with its own Java.')
+register('installer', isMac ? 'dmg' : isWindows ? 'msi' : 'deb', 'installer',
+        'The installer for this system: .dmg, .msi or .deb.')
 
 // What is inside, for programs that look for known holes (CycloneDX). Put beside the package.
 def licenses = [
@@ -227,6 +229,7 @@ def portableBat = tasks.register('portableBat') {
 if (isWindows) {
     tasks.register('portable', Zip) {
         group = 'distribution'
+        description = 'A .zip to unpack anywhere, with its own Java.'
         from(tasks.named('appImage'))
         from(portableBat) { into 'MazeFlux' }
         archiveFileName = "MazeFlux-$appVersion-windows-${appArch}.zip"
@@ -235,6 +238,7 @@ if (isWindows) {
 } else if (!isMac) {
     tasks.register('portable', Tar) {
         group = 'distribution'
+        description = 'A .tar.gz to unpack anywhere, with its own Java.'
         from(tasks.named('appImage'))
         compression = Compression.GZIP
         archiveFileName = "MazeFlux-$appVersion-linux-${appArch}.tar.gz"
@@ -243,6 +247,7 @@ if (isWindows) {
 } else {
     tasks.register('portable') { // a .dmg needs no installing anyway
         group = 'distribution'
+        description = 'Nothing on macOS: the .dmg needs no installing.'
         doLast { println 'On macOS the .dmg is already that.' }
     }
 }
@@ -277,6 +282,7 @@ def starters = tasks.register('starters') {
 }
 tasks.register('jars', Zip) {
     group = 'distribution'
+    description = "The game's .jar files for every system, for a Java 17 or newer of one's own."
     def top = "MazeFlux-$appVersion"
     into("$top/lib") {
         from(tasks.named('jar'))

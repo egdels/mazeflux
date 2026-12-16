@@ -3,9 +3,9 @@
 * Java 17, libGDX, Gradle. Modules: `core` (all game logic, rendering,
   screens), `desktop` (desktop game, its packages and trial runs), `android`
   (launcher only). No game rules outside `core`.
-* Code, code comments and all docs in English. Only `docs/konzept.md`
-  (the original brief) stays German; it is local only (in `.gitignore`)
-  and must never be committed or published. Fastlane `de-DE` German,
+* Code, code comments and all docs in English. Only the original brief
+  (kept locally, in `.gitignore`, never committed or published) stays
+  German. Fastlane `de-DE` German,
   `en-US` English. The game's UI is German: quote UI labels in German.
 * Tests: `./gradlew :core:test`; maze balance: `./gradlew :core:balanceTest`.
 * Look at the game with trial runs, which save PNG screenshots:

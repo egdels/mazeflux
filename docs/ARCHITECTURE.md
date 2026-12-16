@@ -11,7 +11,7 @@ architectural decisions of MazeFlux.
 | `android` | Only the Android entry point and platform integration          |
 | `desktop` | The desktop game (`DesktopLauncher`, landscape window, keyboard), its packages (`packaging/packaging.gradle`: jlink runtime, jpackage installers, portable and jar packages) and automated trial runs (`TrialLauncher`) |
 | `assets`  | Shared runtime assets (levels, sounds, font)                   |
-| `tools`   | Python scripts that generate the mazes (`mazegen.py`) and sounds (`sfxgen.py`) |
+| `tools`   | Scripts that generate the mazes (`mazegen.py`), the sounds (`sfxgen.py`) and the icons (`Icon.java`) |
 
 Rule: the `android` and `desktop` modules contain no game rules at
 all (enemy behavior, collisions, points, level states). They only
@@ -142,8 +142,11 @@ For this, `MazeFluxGame` offers the hooks `autoPlayer()` and
 
 ## Dependencies
 
-* libGDX (Apache-2.0) as the only runtime library, including the
-  FreeType extension `gdx-freetype` for font rendering
+* libGDX (Apache-2.0) in the game logic, including the FreeType
+  extension `gdx-freetype` for font rendering
+* desktop: libGDX's LWJGL 3 backend with LWJGL, JLayer and JOrbis;
+  Android: libGDX's Android backend with AndroidX and Kotlin libraries
+  it pulls in; all of them in `THIRD-PARTY-NOTICES.md`
 * JUnit 5 in test scope only
 * Python 3 (standard library only) for the generator scripts in
   `tools/`; not needed for the build

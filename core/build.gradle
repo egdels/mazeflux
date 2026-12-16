@@ -2,12 +2,7 @@ plugins {
     id 'java-library'
 }
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
-}
-
+// Built for Java 17 with whatever JDK 17 or newer runs Gradle.
 compileJava {
     options.release = 17
     options.encoding = 'UTF-8'

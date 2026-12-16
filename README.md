@@ -7,6 +7,12 @@ way of four chasers that each hunt in their own way. Energy orbs turn
 the tables for a few seconds, and eating dots without a gap builds up
 *flow*, which multiplies your points.
 
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="MazeFlux in play" width="270">
+
+Get it on F-Droid (Android) or from the
+[releases](https://github.com/egdels/mazeflux/releases) (Android,
+Windows, macOS, Linux).
+
 * fully offline, no ads, no telemetry, no in-app purchases
 * no Android permissions required
 * free assets only, documented in [ASSET_LICENSES.md](ASSET_LICENSES.md)
@@ -32,8 +38,8 @@ in this repository; there are no image files for the figures.
 
 ## Building
 
-Requirements: JDK 17 (or newer), Android SDK (platform 36) for the
-Android build. Create a `local.properties` file with `sdk.dir=<path>`
+Requirements: any JDK 17 or newer to run Gradle (the code is compiled
+for Java 17 with it), Android SDK (platform 36) for the Android build. Create a `local.properties` file with `sdk.dir=<path>`
 or set `ANDROID_HOME`.
 
 ```bash
@@ -81,8 +87,10 @@ string in `-Ptrial="..."`:
 | `--density D` | display density used for UI scaling (default 2.75) |
 
 For testing, all ten levels can be unlocked: on desktop with the system
-property `-Dmazeflux.unlockAllLevels=true`, on Android (debug builds
-only) with the boolean intent extra `unlockAllLevels`.
+property `mazeflux.unlockAllLevels=true`
+(`./gradlew desktop:run -Dmazeflux.unlockAllLevels=true`; for trial
+runs `JAVA_TOOL_OPTIONS=-Dmazeflux.unlockAllLevels=true`), on Android
+(debug builds only) with the boolean intent extra `unlockAllLevels`.
 
 ### Generated content
 
@@ -131,14 +139,18 @@ the system and processor the build runs on:
 
 Each installer has a `.cdx.json` (CycloneDX) beside it that lists what
 is inside. The desktop packages are not signed: check them against the
-`SHA256SUMS` of the release. What they bring along from others is in
+`SHA256SUMS` of the release. So the systems warn at the first start:
+on macOS open the game once, then choose "Open Anyway" in System
+Settings → Privacy & Security; on Windows choose "More info" → "Run
+anyway" in the SmartScreen window. What they bring along from others is in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 **Releases.** The workflows in `.github/workflows` build and test every
 push on all systems. Pushing a tag such as `v1.0.0` (it has to match
 `appVersion` in `gradle.properties`) builds the packages for Android,
 Windows, Linux and macOS and puts them on a GitHub release with
-checksums; `v1.0.0-rc1` makes a pre-release. The Android key is only
+checksums; `v1.0.0-rc1` makes a pre-release (its files carry the plain version,
+1.0.0, like the final release). The Android key is only
 in the environment `release` and never in the same job as the build;
 `android/certificate.sha256` names the certificate the APK has to
 carry. The Java a package brings is checked against a minimum version
@@ -150,7 +162,6 @@ in `desktop/packaging/packaging.gradle`; raise it with every release.
 * [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md) – level file format
 * [docs/GAMEPLAY_RULES.md](docs/GAMEPLAY_RULES.md) – gameplay rules
 * [docs/FDROID_BUILD.md](docs/FDROID_BUILD.md) – F-Droid build instructions
-* [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md) – release review of the state before the rebuild
 * [AI_POLICY.md](AI_POLICY.md) – policy on AI assistance
 * [PRIVACY.md](PRIVACY.md) – privacy statement
 * [CONTRIBUTING.md](CONTRIBUTING.md) – contribution guidelines

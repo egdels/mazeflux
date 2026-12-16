@@ -2,6 +2,14 @@ plugins {
     id 'com.android.application'
 }
 
+// The versionCode comes from appVersion: "1.2.3" -> 1*10000 + 2*100 + 3.
+def (major, minor, patch) = (project.appVersion as String).tokenize('.').collect { it as int } + [0, 0, 0]
+def derivedVersionCode = major * 10000 + minor * 100 + patch
+if ((project.appVersionCode as String) != derivedVersionCode.toString()) {
+    throw new GradleException("appVersionCode=${project.appVersionCode} in gradle.properties " +
+            "does not match ${derivedVersionCode} derived from appVersion=${project.appVersion}")
+}
+
 android {
     namespace 'de.mazeflux.android'
     compileSdk 36
@@ -10,7 +18,7 @@ android {
         applicationId 'de.mazeflux'
         minSdk 29
         targetSdk 36
-        versionCode 1
+        versionCode derivedVersionCode
         versionName project.version.toString()
     }
 

@@ -5,7 +5,8 @@ in particular for the F-Droid build process.
 
 ## Requirements
 
-* JDK 17 (or newer)
+* any JDK 17 or newer (no toolchain is fixed; the code is compiled for
+  Java 17 with `options.release`)
 * Android SDK with platform 36 and current build tools
 * no other tools; all dependencies come via Gradle from Maven Central
   or Google Maven
@@ -33,6 +34,15 @@ F-Droid signs the APK in its own build process; the project
 deliberately contains no signing keys.
 
 ## Notes for the F-Droid recipe
+
+The recipe for fdroiddata is `metadata/de.mazeflux.yml`. The release
+workflow (`.github/workflows/release.yml`) puts the APK signed by the
+developer on the GitHub release; F-Droid builds the same tag and, as
+the build is reproducible, ships that signature (`Binaries`,
+`AllowedAPKSigningKeys`, the same digest as in
+`android/certificate.sha256`). The versionCode comes from `appVersion`
+in `gradle.properties` (major·10000 + minor·100 + patch) and is spelled
+out there as `appVersionCode` for the update check.
 
 * Module/Gradle task: `android:assembleRelease`
 * License: `GPL-3.0-or-later`

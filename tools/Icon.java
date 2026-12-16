@@ -134,6 +134,16 @@ public class Icon {
         return image;
     }
 
+    /** The game's own font, so the banner looks the same on every machine. */
+    private static Font lato(float size) {
+        try {
+            return Font.createFont(Font.TRUETYPE_FONT,
+                    Path.of("assets/fonts/Lato-Regular.ttf").toFile()).deriveFont(size);
+        } catch (java.awt.FontFormatException | IOException e) {
+            throw new IllegalStateException("assets/fonts/Lato-Regular.ttf", e);
+        }
+    }
+
     /** The store's wide banner: the icon's scene and the name. */
     private static BufferedImage feature() {
         int w = 1024;
@@ -152,7 +162,7 @@ public class Icon {
         neonLine(g, new java.awt.geom.Line2D.Double(-20, 175, w + 20, 175), 10);
         neonLine(g, new java.awt.geom.Line2D.Double(-20, 325, w + 20, 325), 10);
         flux(g, 230, 250, 95, false, false);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 112));
+        g.setFont(lato(116f).deriveFont(Font.BOLD));
         String name = "MazeFlux";
         int textW = g.getFontMetrics().stringWidth(name);
         int tx = 640 - textW / 2 + 60;
@@ -163,7 +173,7 @@ public class Icon {
         }
         g.setPaint(new GradientPaint(tx, 40, PLAYER_LIGHT, tx + textW, 120, PLAYER));
         g.drawString(name, tx, 120);
-        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 40));
+        g.setFont(lato(40f));
         g.setColor(TEXT);
         String claim = "Flow ×5";
         g.drawString(claim, tx + textW - g.getFontMetrics().stringWidth(claim), 420);

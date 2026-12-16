@@ -20,7 +20,8 @@ Thank you for your interest in MazeFlux.
 
 ## Quality
 
-* Run `./gradlew test` before every pull request.
+* Run `./gradlew :core:test :core:balanceTest` before every pull
+  request.
 * Cover new game logic with unit tests; the simulation must stay
   deterministic and independent of the frame rate.
 * Document failed tests and known limitations openly.
