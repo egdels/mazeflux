@@ -18,12 +18,13 @@ Ein Lauf geht ohne Unterbrechung von Level zu Level: Nach
 mit seinem Countdown; Punkte und Leben werden übernommen. Nach dem
 zehnten Labyrinth wiederholen sich die Labyrinthe, und die
 Schwierigkeit steigt langsam bis Level 16 weiter. Jede Runde durch die
-Labyrinthe bringt Neues (`LevelVariants`, `DifficultySettings`): In
-der zweiten Runde (Level 11–20, ebenso 31–40 usw.) sind die Labyrinthe
-von oben nach unten gespiegelt (der Zwinger behält sein Tor oben, der
-Spieler startet weiter unten) und der `DRIFTER` sieht 12 statt 9
-Kacheln weit; es gibt nur noch zwei Scatter-Phasen. Gespiegelt spielen
-sich die Labyrinthe anders, daher kommen sie in dieser Runde in der
+Labyrinthe bringt Neues (`LevelVariants`, `DifficultySettings`): Ab
+der zweiten Runde (ab Level 11) sieht der `DRIFTER` 12 statt 9 Kacheln
+weit, und es gibt nur noch zwei Scatter-Phasen. In jeder zweiten Runde
+(Level 11–20, 31–40 usw.) sind die Labyrinthe von oben nach unten
+gespiegelt (der Zwinger behält sein Tor oben, der Spieler startet
+weiter unten). Gespiegelt spielen sich die Labyrinthe anders, daher
+kommen sie in diesen Runden in der
 Reihenfolge ihrer gemessenen Schwierigkeit: 1, 8, 7, 6, 3, 4, 5, 2, 10,
 9 (`DifficultySettings.mazeOf`). Ab der dritten Runde (ab Level 21)
 liegen nur noch zwei Energiekugeln aus: die dem Spielerstart nächste
@@ -120,9 +121,9 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
 | Typ | Aussehen | Jagdverhalten |
 | --- | -------- | ------------- |
 | `BRUTE` | roter Kasten mit Augenbrauen | läuft auf dem kürzesten Weg (Breitensuche) auf den Spieler zu |
-| `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 4 Kacheln voraus) und schneidet ihm den Weg ab (`Enemy.isCuttingOff()`); ist er höchstens 3 Schritte Laufweg entfernt, läuft er direkt auf ihn zu |
+| `DART` | violetter Pfeil, zeigt in Laufrichtung | zielt auf die nächste Kreuzung vor dem Spieler (höchstens 4 Kacheln voraus, ab Level 21: 6) und schneidet ihm den Weg ab (`Enemy.isCuttingOff()`); ist er höchstens 3 Schritte Laufweg entfernt, läuft er direkt auf ihn zu |
 | `PINCER` | bernsteinfarbene Krabbe | zielt auf den Punkt gegenüber dem nächsten anderen jagenden Jäger, gespiegelt am Spieler; zwei Jäger bilden so eine Zange |
-| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, nie hinter seinem Rücken), holt er Anlauf (0,4 s in Level 1–3, danach 0,25 s) und stürmt dann auf ihn zu: mit 110 % seines Tempos in Level 1, je Level 4 Prozentpunkte mehr bis 130 % ab Level 6, höchstens aber mit 98 % des Spielertempos |
+| `DRIFTER` | blauer Stern, dreht sich | streift zufällig umher; sieht er den Spieler vor sich in einem geraden, freien Gang (höchstens 9 Kacheln, ab Level 11: 12; nie hinter seinem Rücken), holt er Anlauf (0,4 s in Level 1–3, danach 0,25 s) und stürmt dann auf ihn zu: mit 110 % seines Tempos in Level 1, je Level 4 Prozentpunkte mehr bis 130 % ab Level 6, höchstens aber mit 98 % des Spielertempos |
 
 * Jäger entscheiden nur an Kachelmitten über die nächste Kachel und
   kehren nie von sich aus um. Bei einem Wechsel zwischen Scatter und
@@ -152,7 +153,7 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
     wäre sonst mit dem ersten Punkt leergefegt.
 * **Wellen:** Die Jäger wechseln zwischen Scatter (jeder zieht sich in
   seine Ecke zurück) und Chase (Jagd). Es gibt vier Wellen aus Scatter
-  und Chase; danach jagen sie dauerhaft. Die Wellenuhr steht still,
+  und Chase (ab Level 11 nur zwei); danach jagen sie dauerhaft. Die Wellenuhr steht still,
   solange ein Jäger verängstigt ist.
 * **Zwinger:** Jäger, die im Zwinger starten, werden nacheinander im
   Abstand der Freigabezeit entlassen und laufen durch das Tor hinaus.
@@ -165,9 +166,9 @@ Jeder Jäger ist eine eigene Figur mit eigener Farbe und Form
 * Eine Energiekugel (`o`, 50 Punkte) macht alle Jäger, die nicht
   gerade gefressen zurücklaufen, für die Verängstigungszeit des Levels
   fressbar. Verängstigte Jäger sind langsamer und wählen an
-  Kreuzungen zufällig. Sie behalten ihre Farbe, werden blasser und
-  schwitzen; im letzten Drittel der Zeit (mindestens 0,8 s) blinkt ihr
-  Rand golden. Wird die Kugel
+  Kreuzungen zufällig. Sie werden dunkel mit einem Rand in der Farbe
+  der Energiekugel des Levels und schwitzen; in den letzten 30 % der
+  Zeit (mindestens 0,8 s) blinkt der Rand weiß. Wird die Kugel
   auf der höchsten Flow-Stufe gefressen, hält die Wirkung 1,5 s länger.
 * Gefressene Jäger bringen nacheinander 250, 500, 1000 und 2000
   Punkte (Kette, beginnt mit jeder Kugel neu). Nach jedem gefressenen
@@ -226,7 +227,7 @@ um den Edelstein schrumpft mit der verbleibenden Zeit; in den letzten
 
 ## Hilfen auf dem Bildschirm
 
-* Sind höchstens 15 Punkte übrig, leuchten sie stärker.
+* Sind höchstens 20 Punkte übrig, leuchten sie stärker und werden größer.
 * Sind höchstens 20 Punkte übrig, zeigt ein goldener Pfeil neben dem
   Spieler zum nächsten Punkt (nach Laufweg), solange dieser mehr als
   2,5 Kacheln entfernt ist.
@@ -259,8 +260,9 @@ Steuerung nie anders anfühlt. Pro Level ändern sich
 * Verängstigungszeit: 7,0 s − 0,35 s pro Level, mindestens 4,5 s
 * Freigabeabstand im Zwinger: 4,0 s − 0,3 s pro Level bis Level 10,
   danach − 0,1 s pro Level bis 0,8 s
-* Scatter: 7,0 s − 0,4 s pro Level, mindestens 3,0 s; die dritte Welle
-  hat 70 %, die vierte 50 % davon
+* Scatter: 7,0 s − 0,4 s pro Level, mindestens 3,0 s; in Level 1–10
+  hat die dritte Welle 70 %, die vierte 50 % davon, ab Level 11 gibt es
+  nur zwei Scatter-Phasen (100 % und 50 %)
 * Chase: 18 s + 1 s pro Level
 
 | Level | Jäger | Verängstigt-Tempo | Verängstigt (s) | Freigabe (s) | Scatter (s) | Chase (s) |
@@ -297,11 +299,12 @@ Startplätze als Jäger, setzt die Simulation die übrigen in freie
 Kacheln des Zwingers.
 
 Die zehn Labyrinthe sind nach ihrer gemessenen Schwierigkeit geordnet
-(Testspieler mit den Einstellungen des jeweiligen Levels), das
-leichteste zuerst. Die Energiekugeln liegen in jedem Labyrinth
-anders (eine je Viertel, mindestens 8 Schritte vom Start des
-Spielers und 6 vom Tor des Zwingers entfernt, nicht in den Ecken);
-manche Labyrinthe spiegeln sie, andere nicht.
+(vorausschauender Testspieler gegen alle vier Jäger), das leichteste
+zuerst. Die Energiekugeln liegen in jedem Labyrinth anders: eine je
+Viertel, mindestens 8 Schritte vom Start des Spielers und 6 vom Tor
+entfernt, mindestens 5 Schritte von den Ecken, nicht am Zwinger oder
+auf der Mittelachse und an anderen Stellen als in den übrigen
+Labyrinthen; kein Labyrinth spiegelt seine Kugeln.
 
 ## Prüfungen
 
@@ -315,8 +318,11 @@ manche Labyrinthe spiegeln sie, andere nicht.
 * `./gradlew :core:balanceTest` (unter einer Minute) lässt einen
   vorausschauenden Testspieler (`LookaheadPlayer`, probiert alle
   Richtungen auf Kopien der Simulation) die Level 1 bis 20 je zehnmal
+  so, wie sie im Spiel vorkommen (also ab Level 11 gespiegelt),
   spielen. Er schlägt fehl, wenn ein Level seltener als achtmal
-  geschafft wird oder mehr als 2,5 Leben je Lauf kostet, wenn die
+  geschafft wird oder mehr als 2,5 Leben je Lauf kostet, wenn ein
+  Level mehr als 1,2 Leben je Lauf mehr kostet als das vorige
+  (höchstens 5 Leben je Lauf gezählt), wenn die
   Level 1 bis 3 im Mittel mehr als 0,6 Leben kosten oder wenn sie nicht
   leichter sind als die Level 8 bis 10.
 * Wie sich das Spiel anfühlt und aussieht, wird mit Probeläufen

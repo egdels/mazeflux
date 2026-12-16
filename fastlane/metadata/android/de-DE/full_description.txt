@@ -4,7 +4,7 @@ Funktionen:
 
 * 10 Labyrinthe im Hochformat; danach geht es mit steigender Schwierigkeit weiter
 * 4 Jäger mit eigenem Charakter, anfangs nur zwei, mit jedem Level einer mehr: einer stürmt direkt auf dich zu, einer schneidet dir den Weg ab, einer bildet mit einem zweiten eine Zange, einer streift umher und stürmt los, sobald er dich sieht
-* Energiekugeln machen die Jäger für kurze Zeit fressbar, mehrere in Folge bringen immer mehr Punkte
+* Energiekugeln machen die Jäger für kurze Zeit fressbar, jeder weitere gefressene Jäger bringt mehr Punkte
 * Flow: Wer ohne Pause frisst, vervielfacht seine Punkte und wird schneller
 * Bonus-Edelsteine und Zusatzleben
 * bebilderte Spielanleitung im Hauptmenü
@@ -17,4 +17,4 @@ MazeFlux ist vollständig freie Software (GPL-3.0-or-later):
 
 * funktioniert komplett offline, benötigt keine Android-Berechtigungen
 * keine Werbung, keine Telemetrie, keine In-App-Käufe, keine Konten
-* alle Assets sind selbst erstellt und dokumentiert
+* alle Assets sind selbst erstellt oder frei lizenziert und dokumentiert

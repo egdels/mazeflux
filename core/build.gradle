@@ -28,7 +28,7 @@ dependencies {
 
 test {
     useJUnitPlatform {
-        // The level balance check takes minutes; see balanceTest.
+        // The level balance check takes under a minute; see balanceTest.
         excludeTags 'balance'
     }
     testLogging {

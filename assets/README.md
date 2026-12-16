@@ -1,7 +1,7 @@
 # Assets
 
-Dieses Verzeichnis enthält alle Laufzeit-Assets des Spiels (Grafiken,
-Audio, Leveldateien). Es wird vom Desktop- und Android-Modul gemeinsam
+Dieses Verzeichnis enthält alle Laufzeit-Assets des Spiels
+(Leveldateien, Sounds, Schrift). Es wird vom Desktop- und Android-Modul gemeinsam
 verwendet.
 
 Jede Datei muss selbst erstellt oder unter einer F-Droid-kompatiblen

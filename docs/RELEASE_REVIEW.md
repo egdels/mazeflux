@@ -1,5 +1,10 @@
 # Abschlussreview für Version 1.0 (Sitzung 8)
 
+> **Hinweis:** Dieses Review beschreibt den Stand vor dem Neuaufbau
+> (siehe `CHANGELOG.md`). Zahlen wie Testanzahl, Simulationsschritt,
+> APK-Größe und Prüfsumme sind veraltet; ein Review der neuen Version
+> steht noch aus.
+
 Dieses Dokument fasst das Abschlussreview gemäß Sitzung 8 des
 Umsetzungsauftrags (`docs/konzept.md`) zusammen.
 

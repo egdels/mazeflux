@@ -92,13 +92,16 @@ Gang darf mehr als 7 Schritte von einer Kreuzung zur nächsten laufen.
 Auf der Mittelachse liegt der Zwinger mit Tor oben; Höhe, Breite und
 Lage wechseln je Level. Auf Wunsch verbindet ein Tunnelpaar in einer
 beliebigen ungeraden Zeile den linken und rechten Rand. Je Level
-probiert er 150 Varianten und wählt die mit etwa 30 Kreuzungen und
-ohne Brücken: Kein Teil des Labyrinths darf nur über einen einzigen
+probiert er 400 Varianten und wählt die mit etwa 30 Kreuzungen, ohne
+Brücken und mit möglichst wenigen Gangstücken, die nur einen Punkt
+tragen (solche Stummel machen die letzten Punkte mühsam). Brücken: Kein Teil des Labyrinths darf nur über einen einzigen
 Gang erreichbar sein, sonst könnten die Jäger ihn von einer Seite
 abriegeln. Seed, Anteil geschlossener Verbindungen, Zwinger,
-Tunnelreihe, Spielerstart, Plätze der Energiekugeln und Gegneranzahl
-je Level stehen in der Liste `LEVELS`, geordnet nach gemessener
-Schwierigkeit; gleiche Werte ergeben immer dieselben Level.
+Tunnelreihe, gewünschter Spielerstart (mindestens 8 Schritte von
+Startplatz 1) und Gegneranzahl je Level stehen in der Liste `LEVELS`,
+geordnet nach gemessener Schwierigkeit; die Energiekugeln setzt der
+Generator per Seed (je Viertel eine, siehe `place_orbs`). Gleiche Werte
+ergeben immer dieselben Level.
 
 ## Beispiel
 
@@ -109,27 +112,27 @@ Level 1 (15×27, zwei Gegner, Tunnel):
 #.............#
 #.###.###.###.#
 #.....###.....#
-#.#.#######.#.#
-#.#.........#.#
-#.#.###.###.#.#
-#o#.#.....#.#o#
-#.#.#.#.#.#.#.#
+#.###########.#
+#...#.....#...#
+###.#.#.#.#.###
 #.....#.#.....#
+#.###.#.#.###.#
+#..o..#.#.....#
 #.#####.#####.#
-#.#....1....#.#
+#.#....1....#o#
 #.#.###=###.#.#
 #...#2____#...#
-###.#######.###
-#.............#
-#.###.#.#.###.#
+#.#.#######.#.#
+#.#.........#.#
+#o#####.#####.#
 #.....#.#.....#
-#.#####.#####.#
-#...#..P..#...#
-###.#.###.#.###
-T___#.....#___T
-###.###.###.###
-#...#.....#...#
-#.#.#.###.#.#.#
-#....o###o....#
+#.###.#.#.###.#
+#.#....P....#.#
+#.#.#.###.#.#o#
+T___#.###.#___T
+#.###.###.###.#
+#.....###.....#
+#.###.###.###.#
+#.............#
 ###############
 ```

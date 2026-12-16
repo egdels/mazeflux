@@ -46,6 +46,10 @@ enthält bewusst keine Signaturschlüssel.
   Build gelöscht werden (`rm -rf android/libs`)
 * keine proprietären Abhängigkeiten, keine Google-Play-Services
 * das Manifest deklariert keinerlei Berechtigungen
+* für reproduzierbare Builds enthält die Release-APK weder
+  Versionsverwaltungs-Infos noch Abhängigkeits-Metadaten, und die
+  ArtProfile-Tasks sind abgeschaltet (keine `baseline.prof`), siehe
+  `android/build.gradle`
 
 ## Verifikation
 

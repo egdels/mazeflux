@@ -39,7 +39,7 @@ or set `ANDROID_HOME`.
 # run unit tests
 ./gradlew :core:test
 
-# play every maze with a look-ahead test player (about half a minute)
+# play every maze with a look-ahead test player (under a minute)
 ./gradlew :core:balanceTest
 
 # run the desktop build (development only); the window imitates a
@@ -78,6 +78,10 @@ string in `-Ptrial="..."`:
 | `--size WxH` | window size in pixels (default 1080x2340) |
 | `--density D` | display density used for UI scaling (default 2.75) |
 
+For testing, all ten levels can be unlocked: on desktop with the system
+property `-Dmazeflux.unlockAllLevels=true`, on Android (debug builds
+only) with the boolean intent extra `unlockAllLevels`.
+
 ### Generated content
 
 ```bash
@@ -100,6 +104,8 @@ build instructions.
 * [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md) – level file format
 * [docs/GAMEPLAY_RULES.md](docs/GAMEPLAY_RULES.md) – gameplay rules
 * [docs/FDROID_BUILD.md](docs/FDROID_BUILD.md) – F-Droid build instructions
+* [docs/konzept.md](docs/konzept.md) – the original brief (the game departs from it in places)
+* [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md) – release review of the state before the rebuild
 * [AI_POLICY.md](AI_POLICY.md) – policy on AI assistance
 * [PRIVACY.md](PRIVACY.md) – privacy statement
 * [CONTRIBUTING.md](CONTRIBUTING.md) – contribution guidelines

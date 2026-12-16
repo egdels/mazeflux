@@ -23,7 +23,7 @@ zulässig.
 | Soundeffekt Flow-Stufe | `assets/sounds/flow_up.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
 | Soundeffekt Game-over | `assets/sounds/game_over.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
 | Soundeffekt Menü | `assets/sounds/menu.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Schrift Lato Regular | `assets/fonts/Lato-Regular.ttf` | Lato 1.0 (unverändert, wie in RDoc mitgeliefert) | Łukasz Dziedzic | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
+| Schrift Lato Regular | `assets/fonts/Lato-Regular.ttf` | Lato 1.0, unverändert | Łukasz Dziedzic | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
 
 Alle Soundeffekte erzeugt das projekteigene Skript `tools/sfxgen.py`
 (Python-Standardbibliothek) aus einfachen Wellenformen und Rauschen;

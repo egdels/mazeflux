@@ -22,11 +22,11 @@ Sie initialisieren lediglich das libGDX-Backend und übergeben an
 
 | Paket     | Inhalt                                                          |
 |-----------|-----------------------------------------------------------------|
-| `level`   | Levelmodell (`TileMap`, `TileType`, `Level`, `GridPosition`) und strikter Parser (`LevelParser`) |
+| `level`   | Levelmodell (`TileMap`, `TileType`, `Level`, `GridPosition`) strikter Parser (`LevelParser`, `LevelParseException`) und Varianten der späteren Runden (`LevelVariants`: gespiegelt, nur zwei Energiekugeln) |
 | `sim`     | Deterministische Simulation (`GameSimulation`, `Player`, `Enemy`, `EnemyType`, `GameState`, `DifficultySettings`, `Direction`, `GameEventListener`) und Computerspieler (`AutoPlayer`) |
 | `input`   | Wischsteuerung (`SwipeTracker`, `SwipeInput`), Tastatur (`KeyboardController`), Zurück-Taste (`BackKeyFilter`) |
 | `render`  | In Code gemalte Grafik (`Painter`, `Art`, `MazePainter`, `Figures`, `Palette`), Zeichnen (`Brush`, `WorldRenderer`, `Hud`, `Effects`), Schrift und Skalierung (`UiFont`, `UiScale`, `SafeInsets`) |
-| `screens` | Bildschirmfluss (Menü, Spiel, Levelauswahl, Einstellungen, Highscores, Über, Lizenzen) |
+| `screens` | Bildschirmfluss (Menü, Spiel, Levelauswahl, Spielanleitung, Einstellungen, Bestenliste, Über, Lizenzen) |
 | `save`    | Lokale Speicherung hinter der `KeyValueStore`-Abstraktion (Einstellungen, Highscores, Fortschritt) |
 | `audio`   | Soundeffekte hinter der `SoundPlayer`-Abstraktion               |
 | `haptics` | Haptisches Feedback hinter der `Haptics`-Abstraktion            |
@@ -75,16 +75,16 @@ verliert das Fenster nur den Fokus (Benachrichtigungsleiste), meldet
 `MazeFluxGame.focusLost()`. Weiter geht es über den Knopf „Weiter“
 mit einem Countdown von 1,2 s. Der
 `GameScreen` führt einen Lauf von Level zu Level weiter; nach dem
-zehnten Labyrinth beginnen die Labyrinthe von vorn
-(`GameScreen.mazeOf`), die Schwierigkeit (`DifficultySettings`) steigt
-bis Level 16.
+zehnten Labyrinth wiederholen sich die Labyrinthe in veränderter Form
+(`DifficultySettings.mazeOf`, `LevelVariants.forLevel`), die
+Schwierigkeit (`DifficultySettings`) steigt bis Level 16.
 
 ### Steuerung
 
 `SwipeTracker` wertet die Fingerbewegung schon während des Wischens
 aus: Alle 14 dp in einer klaren Richtung wird ein Richtungswunsch
 gemeldet, sodass ein Strich mehrere Kurven steuern kann. `Player`
-puffert Wünsche 0,5 s, biegt überall innerhalb der Kreuzungskachel ab
+puffert Wünsche 0,6 s, biegt überall innerhalb der Kreuzungskachel ab
 und schneidet dabei die Kurve. Einzelheiten in
 `docs/GAMEPLAY_RULES.md`.
 
@@ -96,7 +96,7 @@ Distanzfunktionen (Kreis, Ellipse, abgerundetes Rechteck, Kapsel,
 Polygon, Vereinigung, Differenz, Umriss) mit Kantenglättung füllt. `Art` malt
 damit beim Start alle Sprites einmal in 128×128-Texturen
 (Mipmaps, vormultipliziertes Alpha): Spieler (Kugel), die vier Jäger
-(Kasten, Pfeil, Krabbe, Stern), Glühen, Funken, Ring, Edelstein. Die
+(Kasten, Pfeil, Krabbe, Stern), Glühen, Funken, Ring, Edelstein, Punkte (Rauten), Blatt, Augenbrauen, Zähne, Scheren, Schweißtropfen, Schloss u. a. Die
 Formen sind weiß mit eingebackener Schattierung und werden beim
 Zeichnen eingefärbt (`Palette`, eigenes Farbthema je Level).
 `MazePainter` malt das Labyrinth je Level und Kachelgröße einmal als

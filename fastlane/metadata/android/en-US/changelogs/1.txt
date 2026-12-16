@@ -1,3 +1,1 @@
-First release: 10 mazes, 4 chasers with their own behaviour, flow
-combos, swipe controls with a turn buffer, local highscores and level
-progress. Fully offline, no permissions, no ads, no telemetry.
+First release: 10 neon mazes, then the game goes on endlessly, flipped and harder. Four chasers with their own character, a flow multiplier, energy orbs, bonus gems and an endgame that sweeps up the last dots quickly. Swipe controls that take corners by themselves, an illustrated guide, a local best list. Fully offline, no permissions, no ads, no telemetry.

@@ -4,7 +4,7 @@ Features:
 
 * 10 portrait mazes; after that the game goes on with rising difficulty
 * 4 chasers with their own character, only two at first and one more with each level: one charges straight at you, one cuts you off ahead, one teams up with another to close in from both sides, one roams around and rushes at you as soon as it spots you
-* energy orbs make the chasers edible for a short time, eating several in a row pays more and more
+* energy orbs make the chasers edible for a short time, each further chaser eaten pays more
 * flow: eat without pausing to multiply your points and run faster
 * bonus gems and extra lives
 * illustrated how-to-play guide in the main menu
@@ -17,4 +17,4 @@ MazeFlux is completely free software (GPL-3.0-or-later):
 
 * works fully offline, requires no Android permissions
 * no ads, no telemetry, no in-app purchases, no accounts
-* all assets are self-made and documented
+* all assets are self-made or freely licensed, and documented

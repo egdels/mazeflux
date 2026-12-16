@@ -9,8 +9,10 @@ dokumentiert. Das Format orientiert sich an
 ### Geändert (Neuaufbau)
 
 Spiellogik, Grafik, Labyrinthe und Sounds wurden von Grund auf neu
-gebaut. Die folgenden Abschnitte darunter beschreiben den Stand vor
-dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
+gebaut. Die drei Abschnitte „Prüfrunde“ darunter folgen auf den
+Neuaufbau (die oberste ist die neueste und gilt bei Widersprüchen).
+Die Abschnitte ab „Entfernt (Neuaufbau)“ beschreiben den Stand vor dem
+Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
 
 * Neue Simulation (`GameSimulation`, `Player`, `Enemy`) mit festem
   Schritt von 1/120 s; der Zufall steckt als SplitMix64-Zustand in der
@@ -26,7 +28,7 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   `DART` (schneidet an der nächsten Kreuzung ab), `PINCER` (Zange mit
   einem zweiten Jäger), `DRIFTER` (streift umher, stürmt bei
   Sichtkontakt); Scatter-/Chase-Wellen, danach Dauerjagd
-* Zwinger mit Tor (`=`, nur für Jäger) in der Labyrinthmitte; Jäger
+* Zwinger mit Tor (`=`, nur für Jäger) auf der Mittelachse; Jäger
   werden nacheinander freigelassen, gefressene kehren als Kern zurück
 * Energiekugeln machen Jäger fressbar; Kette 250/500/1000/2000 Punkte
   mit kurzem Innehalten nach jedem gefressenen Jäger
@@ -42,7 +44,8 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   kürzere Verängstigung, schnellere Freigabe, kürzere Scatter-Phasen
 * Zehn neue Labyrinthe im Hochformat (15×27), erzeugt mit
   `tools/mazegen.py`: spiegelsymmetrisch, ohne Sackgassen, mit
-  Zwinger und teils einem Tunnelpaar in der mittleren Zeile
+  Zwinger und in neun von zehn Labyrinthen einem Tunnelpaar in
+  wechselnder Zeile
 * Grafik wird vollständig im Code gemalt: `Painter` rastert Formen aus
   Distanzfunktionen mit Kantenglättung, `Art` erzeugt daraus beim Start
   alle Sprites; eigene Figuren (grüne runde Spielfigur, roter Kasten,
@@ -87,6 +90,8 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   Abzweigung
 * Ab Level 11 gespiegelte Labyrinthe und schärfere Jäger, ab Level 21
   nur noch zwei Energiekugeln
+* Neue Balance-Prüfung (`./gradlew :core:balanceTest`,
+  `LookaheadPlayer`) spielt Level 1–20 je zehnmal
 * Balance-Test spielt die Level wie im Spiel, zählt höchstens 5 Leben
   je Lauf und erkennt Schwierigkeitssprünge
 * Energiekugeln liegen in keinem Labyrinth mehr spiegelbildlich und
@@ -138,7 +143,7 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   (Spieler), Klotz, Pfeil, Zwick und Funkel; verängstigte Jäger
   behalten ihre Farbe, werden blasser und schwitzen
 * Zwinger als Wirbel-Portal, Tunnel als leuchtende Ringe;
-  Edelstein mit Restzeit-Ring; ab 12 Punkten zeigt ein Pfeil zum
+  Edelstein mit Restzeit-Ring; ab 20 Punkten zeigt ein Pfeil zum
   nächsten Punkt
 * Hauptmenü mit Logo und Figurenreihe, Level-Auswahl als Kacheln mit
   Labyrinth-Vorschau und Schloss, neue Bestenliste mit Level je

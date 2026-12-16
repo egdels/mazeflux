@@ -1,4 +1,1 @@
-Erste Veröffentlichung: 10 Labyrinthe, 4 Verfolger mit eigenem
-Verhalten, Flow-Kombos, Wischsteuerung mit Kurvenpuffer, lokale
-Highscores und Levelfortschritt. Komplett offline, keine Berechtigungen,
-keine Werbung, keine Telemetrie.
+Erste Veröffentlichung: 10 Neon-Labyrinthe, danach geht es gespiegelt und schwerer endlos weiter. Vier Jäger mit eigenem Charakter, Flow-Multiplikator, Energiekugeln, Bonus-Edelsteine und ein Endspurt, der die letzten Punkte zügig einsammelt. Wischsteuerung, die Kurven von selbst nimmt, bebilderte Spielanleitung, lokale Bestenliste. Komplett offline, keine Berechtigungen, keine Werbung, keine Telemetrie.
