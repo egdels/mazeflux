@@ -217,7 +217,7 @@ public final class GameScreen extends ScreenAdapter {
 
     /** @return the level file (1..LEVEL_COUNT) used for the given level number */
     static int mazeOf(int levelNumber) {
-        return (levelNumber - 1) % MazeFluxGame.LEVEL_COUNT + 1;
+        return DifficultySettings.mazeOf(levelNumber);
     }
 
     private static final String[] COUNTDOWN = {"0", "1", "2", "3", "4", "5", "6", "7", "8",

@@ -35,6 +35,8 @@ class LevelBalanceTest {
      * as much as its neighbours.
      */
     private static final double MAX_JUMP = 1.2;
+    /** Most lives counted per run: a game with three lives is over long before. */
+    private static final int MAX_COUNTED_LIVES = 5;
     /** Most lives lost per run on average over the first three levels (one new chaser each). */
     private static final double MAX_INTRO_LIVES_LOST = 0.6;
     private static final int MIN_WINS = 8;
@@ -97,7 +99,11 @@ class LevelBalanceTest {
             }
             sim.step();
         }
-        return new int[] {sim.state() == GameState.LEVEL_CLEAR ? 1 : 0, 99 - sim.lives()};
+        // A real game ends after a few lives; beyond that the bot only
+        // replays the same fatal path again and again (everything resets
+        // the same way after a lost life), which says nothing about the level.
+        int lost = Math.min(MAX_COUNTED_LIVES, 99 - sim.lives());
+        return new int[] {sim.state() == GameState.LEVEL_CLEAR ? 1 : 0, lost};
     }
 
     private static Level maze(int number) throws Exception {

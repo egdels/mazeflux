@@ -20,8 +20,9 @@ the last dots tedious to collect.
 The four energy orbs are placed at random per maze (seeded, so the
 output is stable), one in each quadrant: at least ORB_MIN_FROM_PLAYER
 steps from the player's start and ORB_MIN_FROM_PEN from the pen's gate,
-away from the outer corners and not on a spot an earlier maze already
-uses. Some mazes mirror their orbs, others do not.
+at least five steps from the outer corners and not on a spot an earlier maze already
+uses. No maze mirrors its orbs: four orbs in mirrored spots near the
+corners is the look of a classic of the genre, not ours.
 
 Usage: tools/mazegen.py [--write]   (prints all levels, writes with --write)
 """
@@ -245,23 +246,23 @@ def render(tiles, pen, tunnel_row, enemies, player, orbs):
 # easiest first; the share of closed edges alone says little about it.
 LEVELS = [
     dict(seed=101, ratio=0.60, pen=(12, 14, 4), tunnel=21, player=(7, 19),
-         mirrored=True, enemies=2),
+         mirrored=False, enemies=2),
     dict(seed=71, ratio=0.58, pen=(16, 18, 4), tunnel=11, player=(7, 25),
          mirrored=False, enemies=3),
     dict(seed=41, ratio=0.52, pen=(12, 16, 4), tunnel=19, player=(7, 23),
-         mirrored=True, enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=89, ratio=0.58, pen=(10, 14, 4), tunnel=None, player=(7, 21),
          mirrored=False, enemies=4),
     dict(seed=53, ratio=0.55, pen=(8, 10, 4), tunnel=15, player=(7, 19),
-         mirrored=True, enemies=4),
-    dict(seed=11, ratio=0.45, pen=(12, 14, 4), tunnel=13, player=(7, 19),
+         mirrored=False, enemies=4),
+    dict(seed=11, ratio=0.45, pen=(12, 14, 4), tunnel=13, player=(7, 23),
          mirrored=False, enemies=4),
     dict(seed=67, ratio=0.55, pen=(12, 14, 2), tunnel=5, player=(7, 21),
-         mirrored=True, enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=23, ratio=0.48, pen=(10, 12, 4), tunnel=17, player=(7, 21),
          mirrored=False, enemies=4),
     dict(seed=97, ratio=0.60, pen=(14, 16, 2), tunnel=9, player=(7, 21),
-         mirrored=True, enemies=4),
+         mirrored=False, enemies=4),
     dict(seed=37, ratio=0.50, pen=(14, 16, 4), tunnel=7, player=(7, 23),
          mirrored=False, enemies=4),
 ]
@@ -292,7 +293,7 @@ def place_orbs(spec, tiles, tunnel_row, pen, player, free, used):
             return False
         if from_player.get(t, 0) < ORB_MIN_FROM_PLAYER or from_gate.get(t, 0) < ORB_MIN_FROM_PEN:
             return False
-        if any(abs(t[0] - c[0]) + abs(t[1] - c[1]) <= 2 for c in corners):
+        if any(abs(t[0] - c[0]) + abs(t[1] - c[1]) <= 4 for c in corners):
             return False
         # Clear of the corridor ring around the pen, and of the middle.
         if pen.left - 2 <= t[0] <= pen.right + 2 and pen.top - 2 <= t[1] <= pen.bottom + 2:

@@ -684,7 +684,8 @@ public final class GameSimulation {
      * to {@link #GEM_MAX_AHEAD} steps ahead (without turning back; any
      * direction while it stands) on a way that turns off at a junction at
      * least once, so reaching it is a choice; at least
-     * {@link #GEM_SAFE_DISTANCE} steps from every dangerous chaser and
+     * {@link #GEM_SAFE_DISTANCE} steps from every dangerous chaser (by the
+     * way and in a straight line) and
      * preferring empty tiles. Without such a tile it takes a safe tile
      * {@link #GEM_MIN_AHEAD} to {@link #GEM_MAX_AHEAD} steps ahead, then
      * any safe tile at least 4 steps away, preferring empty tiles in the
@@ -698,10 +699,14 @@ public final class GameSimulation {
         boolean[] choice = new boolean[ahead.length];
         walkAheadWithChoices(player.tile(), player.direction(), ahead, choice);
         List<int[][]> chasers = new ArrayList<>();
+        List<GridPosition> chaserTiles = new ArrayList<>();
         for (Enemy enemy : enemies) {
             if (enemy.isDangerous() || enemy.mode == Enemy.Mode.IN_PEN) {
-                chasers.add(walkDistances(enemy.mode == Enemy.Mode.IN_PEN && penExit != null
-                        ? penExit : enemy.tile()));
+                // Inside the pen the walk starts at its exit.
+                boolean inPen = pen.contains(enemy.tile());
+                chasers.add(walkDistances((enemy.mode == Enemy.Mode.IN_PEN || inPen)
+                        && penExit != null ? penExit : enemy.tile()));
+                chaserTiles.add(enemy.tile());
             }
         }
         int top = penCenter != null ? penCenter.y() : map.height() / 3;
@@ -718,6 +723,13 @@ public final class GameSimulation {
                     continue;
                 }
                 boolean safe = true;
+                // Also visibly apart, not just by the way around a wall.
+                for (GridPosition c : chaserTiles) {
+                    if (Math.abs(c.x() - x) + Math.abs(c.y() - y) < GEM_SAFE_DISTANCE) {
+                        safe = false;
+                        break;
+                    }
+                }
                 for (int[][] field : chasers) {
                     if (field[y][x] < GEM_SAFE_DISTANCE) {
                         safe = false;

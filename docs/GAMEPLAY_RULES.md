@@ -22,10 +22,13 @@ Labyrinthe bringt Neues (`LevelVariants`, `DifficultySettings`): In
 der zweiten Runde (Level 11–20, ebenso 31–40 usw.) sind die Labyrinthe
 von oben nach unten gespiegelt (der Zwinger behält sein Tor oben, der
 Spieler startet weiter unten) und der `DRIFTER` sieht 12 statt 9
-Kacheln weit; es gibt nur noch zwei Scatter-Phasen. Ab der dritten
-Runde (ab Level 21) liegen nur noch zwei Energiekugeln aus (die übrigen
-Plätze tragen normale Punkte), der `DART` schaut 6 statt 4 Kacheln
-voraus, und es gibt nur noch die erste Scatter-Phase.
+Kacheln weit; es gibt nur noch zwei Scatter-Phasen. Gespiegelt spielen
+sich die Labyrinthe anders, daher kommen sie in dieser Runde in der
+Reihenfolge ihrer gemessenen Schwierigkeit: 1, 8, 7, 6, 3, 4, 5, 2, 10,
+9 (`DifficultySettings.mazeOf`). Ab der dritten Runde (ab Level 21)
+liegen nur noch zwei Energiekugeln aus: die dem Spielerstart nächste
+und die fernste (die übrigen Plätze tragen normale Punkte); der `DART`
+schaut 6 statt 4 Kacheln voraus.
 
 Nach einem Game-over bietet die Karte „Nochmal ab Level N“: Das startet
 dieses Level mit 3 Leben und 0 Punkten. „Level neu starten“ in der
@@ -211,8 +214,9 @@ danach 200 mehr je Level, höchstens 3000 (ab Level 13). Er erscheint
 etwas abseits des Wegs des Spielers: auf einer Kachel 6 bis 12
 Schritte voraus (ohne umzukehren), deren Weg an mindestens einer
 Kreuzung abbiegt, sodass der Spieler sich für ihn entscheiden muss;
-mindestens 6 Schritte Laufweg von jedem gefährlichen Jäger entfernt,
-bevorzugt leer. Gibt es keine solche Kachel, nimmt er eine sichere
+mindestens 6 Schritte Laufweg und 6 Kacheln Luftlinie von jedem
+gefährlichen Jäger entfernt (auch von einem, der gerade den Zwinger
+verlässt), bevorzugt leer. Gibt es keine solche Kachel, nimmt er eine sichere
 Kachel 6 bis 12 Schritte voraus; sonst nimmt er eine zufällige sichere Kachel mindestens
 4 Schritte vom Spieler, bevorzugt leer, unterhalb des Zwingers und in
 der Mitte. Geht ein Leben verloren, während ein Edelstein liegt,

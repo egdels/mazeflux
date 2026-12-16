@@ -9,9 +9,9 @@ package de.mazeflux.core.sim;
  * getting a little harder until level {@link #LAST_SCALED_LEVEL}; from
  * there on the speeds and times stay the same. Each loop through the
  * mazes adds something new instead: from the second loop on the
- * {@link EnemyType#DRIFTER} sees farther, from the third loop on the
- * {@link EnemyType#DART} looks farther ahead and the chasers scatter
- * only twice. (The mazes themselves change per loop as well, see
+ * {@link EnemyType#DRIFTER} sees farther and the chasers scatter only
+ * twice, from the third loop on the {@link EnemyType#DART} looks farther
+ * ahead. (The mazes themselves change per loop as well, see
  * {@code de.mazeflux.core.level.LevelVariants}.)
  */
 public final class DifficultySettings {
@@ -58,9 +58,8 @@ public final class DifficultySettings {
                 : Math.max(0.8f, 1.3f - 0.1f * (step - 9));
         float scatter = Math.max(3.0f, 7.0f - 0.4f * step);
         int loop = loopOf(level);
-        // Fewer scatter phases in later loops: four, then two, then only the first.
-        this.scatterSeconds = loop >= 3 ? new float[] {scatter}
-                : loop == 2 ? new float[] {scatter, scatter * 0.5f}
+        // Fewer scatter phases in later loops: four, then two.
+        this.scatterSeconds = loop >= 2 ? new float[] {scatter, scatter * 0.5f}
                 : new float[] {scatter, scatter, scatter * 0.7f, scatter * 0.5f};
         this.chaseSeconds = 18f + step;
         // The DRIFTER's charge builds up over the first six levels.
@@ -75,9 +74,17 @@ public final class DifficultySettings {
         return (Math.max(level, 1) - 1) / LOOP_LENGTH + 1;
     }
 
+    /**
+     * The order of the mazes in every second loop, where they are flipped:
+     * flipped, they play differently, so this order is sorted by their
+     * measured difficulty there (look-ahead test player, 40 runs each).
+     */
+    private static final int[] FLIPPED_ORDER = {1, 8, 7, 6, 3, 4, 5, 2, 10, 9};
+
     /** @return the 1-based maze (level file) played in the given level */
     public static int mazeOf(int level) {
-        return (Math.max(level, 1) - 1) % LOOP_LENGTH + 1;
+        int index = (Math.max(level, 1) - 1) % LOOP_LENGTH;
+        return loopOf(level) % 2 == 0 ? FLIPPED_ORDER[index] : index + 1;
     }
 
     /** @return the settings of the given 1-based level */

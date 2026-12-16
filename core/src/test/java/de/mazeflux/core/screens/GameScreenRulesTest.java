@@ -47,6 +47,7 @@ class GameScreenRulesTest {
         assertEquals(1, GameScreen.mazeOf(1));
         assertEquals(10, GameScreen.mazeOf(10));
         assertEquals(1, GameScreen.mazeOf(11));
+        assertEquals(9, GameScreen.mazeOf(20));
         assertEquals(3, GameScreen.mazeOf(23));
     }
 

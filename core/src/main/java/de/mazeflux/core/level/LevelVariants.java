@@ -18,7 +18,7 @@ import java.util.Set;
  *     flipped top to bottom ({@link #flippedVertically(Level)}); the pen
  *     keeps its gate at the top;</li>
  * <li>from the third loop on (level 21 and later) only two of the energy
- *     orbs are left ({@link #withTwoOrbs(Level)}).</li>
+ *     orbs are left, the nearest to the start and the farthest ({@link #withTwoOrbs(Level)}).</li>
  * </ul>
  *
  * <p>The chasers change per loop as well, see
@@ -124,17 +124,25 @@ public final class LevelVariants {
     }
 
     /**
-     * Keeps two energy orbs of a maze with more: the first and the last in
-     * reading order (top-left and bottom-right), which lie far apart. The
-     * other orbs' tiles hold normal dots instead.
+     * Keeps two energy orbs of a maze with more: the one nearest to the
+     * player's start, so there is a way to fight back where the round
+     * begins, and the one farthest from it. The other orbs' tiles hold
+     * normal dots instead.
      */
     public static Level withTwoOrbs(Level level) {
         if (level.energyItems().size() <= 2) {
             return level;
         }
+        GridPosition start = level.playerStart();
         List<GridPosition> orbs = new ArrayList<>(level.energyItems());
-        orbs.sort((a, b) -> a.y() != b.y() ? Integer.compare(a.y(), b.y())
-                : Integer.compare(a.x(), b.x()));
+        orbs.sort((a, b) -> {
+            int da = Math.abs(a.x() - start.x()) + Math.abs(a.y() - start.y());
+            int db = Math.abs(b.x() - start.x()) + Math.abs(b.y() - start.y());
+            if (da != db) {
+                return Integer.compare(da, db);
+            }
+            return a.y() != b.y() ? Integer.compare(a.y(), b.y()) : Integer.compare(a.x(), b.x());
+        });
         Set<GridPosition> kept = new HashSet<>();
         kept.add(orbs.get(0));
         kept.add(orbs.get(orbs.size() - 1));

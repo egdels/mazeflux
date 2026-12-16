@@ -87,8 +87,17 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   Abzweigung
 * Ab Level 11 gespiegelte Labyrinthe und schärfere Jäger, ab Level 21
   nur noch zwei Energiekugeln
-* Balance-Test spielt die Level wie im Spiel und erkennt
-  Schwierigkeitssprünge
+* Balance-Test spielt die Level wie im Spiel, zählt höchstens 5 Leben
+  je Lauf und erkennt Schwierigkeitssprünge
+* Energiekugeln liegen in keinem Labyrinth mehr spiegelbildlich und
+  mindestens fünf Schritte von den Ecken entfernt; Labyrinth 6 startet
+  weiter vom Zwinger entfernt
+* Zweite Runde in der Reihenfolge der gemessenen Schwierigkeit der
+  gespiegelten Labyrinthe; ab der dritten Runde bleiben die dem Start
+  nächste und die fernste Energiekugel, zwei Scatter-Phasen wie in der
+  zweiten Runde
+* Edelstein hält auch in Luftlinie Abstand zu Jägern, die gerade den
+  Zwinger verlassen
 
 ### Geändert (zweite Prüfrunde)
 

@@ -681,7 +681,8 @@ class GameSimulationTest {
             for (Enemy enemy : sim.enemies()) {
                 if (enemy.isDangerous()) {
                     int d = Math.abs(enemy.tile().x() - gem.x()) + Math.abs(enemy.tile().y() - gem.y());
-                    assertTrue(d >= GameSimulation.GEM_SAFE_DISTANCE, "gem next to a chaser");
+                    assertTrue(d >= GameSimulation.GEM_SAFE_DISTANCE, "gem next to a chaser: seed "
+                            + seed + " gem " + gem + " chaser " + enemy.tile());
                 }
             }
             tiles.add(gem);
