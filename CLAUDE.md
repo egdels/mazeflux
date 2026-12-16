@@ -3,9 +3,9 @@
 * Java 17, libGDX, Gradle. Modules: `core` (all game logic, rendering,
   screens), `desktop` (development launcher and trial runs), `android`
   (launcher only). No game rules outside `core`.
-* Code, code comments and new docs in English. Existing German docs
-  (e.g. `docs/konzept.md`, `docs/GAMEPLAY_RULES.md`, `CHANGELOG.md`)
-  stay German; Fastlane `de-DE` German, `en-US` English.
+* Code, code comments and all docs in English. Only `docs/konzept.md`
+  (the original brief) stays German; Fastlane `de-DE` German, `en-US`
+  English. The game's UI is German: quote UI labels in German.
 * Tests: `./gradlew :core:test`; maze balance: `./gradlew :core:balanceTest`.
 * Look at the game with trial runs, which save PNG screenshots:
   `./gradlew desktop:trial -Ptrial="--out DIR [--level N] [--auto M] [--seed S] [--shots 1,4,9] [--steer t:DIR,...] [--tap t:X:Y,...] [--size WxH] [--density D]"`

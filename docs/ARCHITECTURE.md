@@ -1,151 +1,150 @@
-# Architektur
+# Architecture
 
-Dieses Dokument beschreibt den Modulaufbau und die wichtigsten
-Architekturentscheidungen von MazeFlux.
+This document describes the module layout and the most important
+architectural decisions of MazeFlux.
 
-## Module
+## Modules
 
-| Modul     | Aufgabe                                                        |
+| Module    | Purpose                                                        |
 |-----------|----------------------------------------------------------------|
-| `core`    | Gesamte Spiellogik, Rendering und Screens, plattformunabhängig |
-| `android` | Nur Android-Einstiegspunkt und Plattformintegration            |
-| `desktop` | Desktop-Einstiegspunkt für Entwicklung (`DesktopLauncher`) und automatisierte Probeläufe (`TrialLauncher`) |
-| `assets`  | Gemeinsame Laufzeit-Assets (Level, Sounds, Schrift)            |
-| `tools`   | Python-Skripte, die Labyrinthe (`mazegen.py`) und Sounds (`sfxgen.py`) erzeugen |
+| `core`    | All game logic, rendering and screens, platform-independent    |
+| `android` | Only the Android entry point and platform integration          |
+| `desktop` | Desktop entry point for development (`DesktopLauncher`) and automated trial runs (`TrialLauncher`) |
+| `assets`  | Shared runtime assets (levels, sounds, font)                   |
+| `tools`   | Python scripts that generate the mazes (`mazegen.py`) and sounds (`sfxgen.py`) |
 
-Regel: Die Module `android` und `desktop` enthalten keinerlei
-Spielregeln (Gegnerverhalten, Kollisionen, Punkte, Levelzustände).
-Sie initialisieren lediglich das libGDX-Backend und übergeben an
+Rule: the `android` and `desktop` modules contain no game rules at
+all (enemy behavior, collisions, points, level states). They only
+initialize the libGDX backend and hand over to
 `de.mazeflux.core.MazeFluxGame`.
 
-## Pakete im `core`-Modul
+## Packages in the `core` module
 
-| Paket     | Inhalt                                                          |
+| Package   | Contents                                                        |
 |-----------|-----------------------------------------------------------------|
-| `level`   | Levelmodell (`TileMap`, `TileType`, `Level`, `GridPosition`) strikter Parser (`LevelParser`, `LevelParseException`) und Varianten der späteren Runden (`LevelVariants`: gespiegelt, nur zwei Energiekugeln) |
-| `sim`     | Deterministische Simulation (`GameSimulation`, `Player`, `Enemy`, `EnemyType`, `GameState`, `DifficultySettings`, `Direction`, `GameEventListener`) und Computerspieler (`AutoPlayer`) |
-| `input`   | Wischsteuerung (`SwipeTracker`, `SwipeInput`), Tastatur (`KeyboardController`), Zurück-Taste (`BackKeyFilter`) |
-| `render`  | In Code gemalte Grafik (`Painter`, `Art`, `MazePainter`, `Figures`, `Palette`), Zeichnen (`Brush`, `WorldRenderer`, `Hud`, `Effects`), Schrift und Skalierung (`UiFont`, `UiScale`, `SafeInsets`) |
-| `screens` | Bildschirmfluss (Menü, Spiel, Levelauswahl, Spielanleitung, Einstellungen, Bestenliste, Über, Lizenzen) |
-| `save`    | Lokale Speicherung hinter der `KeyValueStore`-Abstraktion (Einstellungen, Highscores, Fortschritt) |
-| `audio`   | Soundeffekte hinter der `SoundPlayer`-Abstraktion               |
-| `haptics` | Haptisches Feedback hinter der `Haptics`-Abstraktion            |
+| `level`   | Level model (`TileMap`, `TileType`, `Level`, `GridPosition`), strict parser (`LevelParser`, `LevelParseException`) and the variants of later rounds (`LevelVariants`: mirrored, only two energy orbs) |
+| `sim`     | Deterministic simulation (`GameSimulation`, `Player`, `Enemy`, `EnemyType`, `GameState`, `DifficultySettings`, `Direction`, `GameEventListener`) and computer player (`AutoPlayer`) |
+| `input`   | Swipe control (`SwipeTracker`, `SwipeInput`), keyboard (`KeyboardController`), back key (`BackKeyFilter`) |
+| `render`  | Graphics painted in code (`Painter`, `Art`, `MazePainter`, `Figures`, `Palette`), drawing (`Brush`, `WorldRenderer`, `Hud`, `Effects`), font and scaling (`UiFont`, `UiScale`, `SafeInsets`) |
+| `screens` | Screen flow (menu, game, level select, game guide, settings, high scores, about, licenses) |
+| `save`    | Local storage behind the `KeyValueStore` abstraction (settings, high scores, progress) |
+| `audio`   | Sound effects behind the `SoundPlayer` abstraction              |
+| `haptics` | Haptic feedback behind the `Haptics` abstraction                |
 
-## Zentrale Entscheidungen
+## Key decisions
 
-### Fester Simulationsschritt und Determinismus
+### Fixed simulation step and determinism
 
-Die Simulation läuft mit einem festen Zeitschritt von 1/120 s
-(`GameSimulation.STEP`). `advance(delta)` sammelt die Frame-Zeit und
-führt ganze Schritte aus; das Spielverhalten ist dadurch
-framerateunabhängig. Der Zufall ist ein kleiner SplitMix64-Generator,
-dessen Zustand Teil der Simulation ist; gleiche Level, Eingaben und
-Seeds erzeugen identische Läufe, und `GameSimulation.copy()` liefert
-eine unabhängige Kopie, die exakt wie das Original weiterläuft (für
-vorausschauende Computerspieler).
+The simulation runs with a fixed time step of 1/120 s
+(`GameSimulation.STEP`). `advance(delta)` accumulates the frame time
+and runs whole steps; this makes the game behavior independent of
+the frame rate. Randomness comes from a small SplitMix64 generator
+whose state is part of the simulation; the same levels, inputs and
+seeds produce identical runs, and `GameSimulation.copy()` returns an
+independent copy that continues exactly like the original (for
+look-ahead computer players).
 
-Spieler und Gegner merken sich ihre Position vor dem letzten Schritt;
-der `WorldRenderer` interpoliert mit `GameSimulation.alpha()`, damit
-die Bewegung auch bei 90/120 Hz gleichmäßig wirkt.
+Player and enemies remember their position before the last step;
+the `WorldRenderer` interpolates with `GameSimulation.alpha()` so that
+movement also looks smooth at 90/120 Hz.
 
-### Testbarkeit ohne Plattform
+### Testability without a platform
 
-Die Spiellogik hängt nicht von laufendem libGDX oder Android ab:
+The game logic does not depend on a running libGDX or Android:
 
-* `KeyValueStore` abstrahiert die Speicherung; Tests verwenden
-  `InMemoryKeyValueStore`, die Laufzeit `PreferencesKeyValueStore`
-  (libGDX Preferences, keine Berechtigungen).
-* `SoundPlayer` abstrahiert Audio, `Haptics` die Vibration (Android:
-  View-Haptik ohne Berechtigung; Desktop und Tests: `Haptics.NO_OP`).
-* Die Simulation meldet Ereignisse (Punkt, Kugel, Jäger gefressen,
-  Treffer, Flow-Stufe, Edelstein, Zusatzleben, Level geschafft,
-  Game-over) über `GameEventListener`. Der `GameScreen` setzt sie in
-  Sounds, Effekte, Haptik, Highscores und Levelfortschritt um.
-* Alle Regeln sind headless mit JUnit 5 testbar
+* `KeyValueStore` abstracts storage; tests use
+  `InMemoryKeyValueStore`, the runtime uses `PreferencesKeyValueStore`
+  (libGDX Preferences, no permissions).
+* `SoundPlayer` abstracts audio, `Haptics` abstracts vibration
+  (Android: view haptics without a permission; desktop and tests:
+  `Haptics.NO_OP`).
+* The simulation reports events (dot, orb, chaser eaten, hit, flow
+  level, gem, extra life, level cleared, game over) through
+  `GameEventListener`. The `GameScreen` turns them into sounds,
+  effects, haptics, high scores and level progress.
+* All rules can be tested headless with JUnit 5
   (`./gradlew :core:test`).
 
-### Zustandsverwaltung
+### State management
 
-Spielzustände (`GameState`: bereit, laufend, Treffer, Level geschafft,
-Game-over, pausiert) werden zentral in der Simulation verwaltet. Pause
-hält die Simulation vollständig an. Geht die App in den Hintergrund,
-pausiert `GameScreen.pause()` und sichert den laufenden Punktestand;
-verliert das Fenster nur den Fokus (Benachrichtigungsleiste), meldet
-`AndroidLauncher.onWindowFocusChanged` das über
-`MazeFluxGame.focusLost()`. Weiter geht es über den Knopf „Weiter“
-mit einem Countdown von 1,2 s. Der
-`GameScreen` führt einen Lauf von Level zu Level weiter; nach dem
-zehnten Labyrinth wiederholen sich die Labyrinthe in veränderter Form
-(`DifficultySettings.mazeOf`, `LevelVariants.forLevel`), die
-Schwierigkeit (`DifficultySettings`) steigt bis Level 16.
+Game states (`GameState`: ready, running, hit, level cleared, game
+over, paused) are managed centrally in the simulation. Pause stops the
+simulation completely. When the app goes to the background,
+`GameScreen.pause()` pauses and saves the running score; if the
+window only loses focus (notification shade),
+`AndroidLauncher.onWindowFocusChanged` reports this through
+`MazeFluxGame.focusLost()`. Play resumes via the „Weiter“ ("Resume")
+button with a countdown of 1.2 s. The
+`GameScreen` carries a run on from level to level; after the tenth
+maze the mazes repeat in altered form
+(`DifficultySettings.mazeOf`, `LevelVariants.forLevel`), and the
+difficulty (`DifficultySettings`) rises up to level 16.
 
-### Steuerung
+### Controls
 
-`SwipeTracker` wertet die Fingerbewegung schon während des Wischens
-aus: Alle 14 dp in einer klaren Richtung wird ein Richtungswunsch
-gemeldet, sodass ein Strich mehrere Kurven steuern kann. `Player`
-puffert Wünsche 0,6 s, biegt überall innerhalb der Kreuzungskachel ab
-und schneidet dabei die Kurve. Einzelheiten in
+`SwipeTracker` evaluates the finger movement while the swipe is still
+in progress: every 14 dp in a clear direction it reports a direction
+wish, so one stroke can steer through several turns. `Player`
+buffers wishes for 0.6 s, turns anywhere within the junction tile
+and cuts the corner while doing so. Details in
 `docs/GAMEPLAY_RULES.md`.
 
-### Grafik ohne Bilddateien
+### Graphics without image files
 
-Es gibt keine Bilddateien für Figuren oder Labyrinth. `Painter` ist
-ein kleiner Software-Rasterer, der Formen aus vorzeichenbehafteten
-Distanzfunktionen (Kreis, Ellipse, abgerundetes Rechteck, Kapsel,
-Polygon, Vereinigung, Differenz, Umriss) mit Kantenglättung füllt. `Art` malt
-damit beim Start alle Sprites einmal in 128×128-Texturen
-(Mipmaps, vormultipliziertes Alpha): Spieler (Kugel), die vier Jäger
-(Kasten, Pfeil, Krabbe, Stern), Glühen, Funken, Ring, Edelstein, Punkte (Rauten), Blatt, Augenbrauen, Zähne, Scheren, Schweißtropfen, Schloss u. a. Die
-Formen sind weiß mit eingebackener Schattierung und werden beim
-Zeichnen eingefärbt (`Palette`, eigenes Farbthema je Level).
-`MazePainter` malt das Labyrinth je Level und Kachelgröße einmal als
-Textur: Gänge sind Kapseln zwischen Kachelmitten, eine morphologische
-Öffnung über exakte euklidische Distanztransformationen rundet die
-Ecken, die Wände erscheinen als erhabene Blöcke mit Fase und
-Schatten. Gemalte Texturen nutzen `PaintedTextureData` und werden
-nach einem Verlust des GL-Kontexts neu gemalt. `Figures` setzt aus den
-Sprites die Figuren mit Gesichtern, Stimmungen und Animationen
-zusammen (Spiel und Menüs).
+There are no image files for figures or the maze. `Painter` is a
+small software rasteriser that fills shapes from signed distance
+functions (circle, ellipse, rounded rectangle, capsule, polygon,
+union, difference, outline) with anti-aliasing. At start-up `Art`
+uses it to paint all sprites once into 128×128 textures
+(mipmaps, premultiplied alpha): player (ball), the four chasers
+(box, arrow, crab, star), glow, sparks, ring, gem, dots (diamonds), leaf, eyebrows, teeth, claws, sweat drops, lock and more. The
+shapes are white with baked-in shading and are tinted when drawn
+(`Palette`, an own color theme per level).
+`MazePainter` paints the maze once per level and tile size as a
+texture: corridors are capsules between tile centers, a morphological
+opening over exact Euclidean distance transforms rounds the corners,
+and the walls appear as raised blocks with bevel and shadow. Painted
+textures use `PaintedTextureData` and are repainted after a loss of
+the GL context. `Figures` assembles the sprites into the figures with
+faces, moods and animations (game and menus).
 
-`Brush` zeichnet Sprites zentriert, gefärbt, skaliert und gedreht,
-normal oder additiv (Glühen). `WorldRenderer` zeichnet Labyrinth,
-Punkte, Kugeln, Edelstein, Jäger und Spieler; `Effects` verwaltet
-Partikel, aufsteigende Punktzahlen, Bildschirmwackeln und Blitze;
-`Hud` zeichnet die obere Leiste (Punkte, Level, Bestwert,
-Pause-Schaltfläche), Leben und Flow (unter dem Labyrinth, wenn Platz
-ist) und die Meldungskarten mit Knöpfen. Das Labyrinth wird in die
-Fläche unter der Leiste eingepasst und zentriert; `SafeInsets` hält
-Abstand zu Display-Aussparungen.
+`Brush` draws sprites centered, tinted, scaled and rotated, normally
+or additively (glow). `WorldRenderer` draws the maze, dots, orbs, gem,
+chasers and player; `Effects` manages particles, rising scores,
+screen shake and flashes; `Hud` draws the top bar (score, level, best
+score, pause button), lives and flow (below the maze when there is
+room) and the message cards with buttons. The maze is fitted into the
+area below the bar and centered; `SafeInsets` keeps clear of display
+cutouts.
 
 ### Sounds
 
-Alle Soundeffekte (`assets/sounds/*.wav`, 22 050 Hz, mono) erzeugt
-`tools/sfxgen.py` aus einfachen Wellenformen; es gibt keine fremden
-Aufnahmen. `SoundEffect` ordnet jedem Ereignis eine Datei zu.
+All sound effects (`assets/sounds/*.wav`, 22,050 Hz, mono) are
+generated by `tools/sfxgen.py` from simple waveforms; there are no
+third-party recordings. `SoundEffect` maps each event to a file.
 
-### Gegnerverhalten
+### Enemy behavior
 
-Gegner entscheiden an Kachelmitten über die nächste Kachel; die
-Entscheidungslogik liegt in `GameSimulation`. Vier Typen
-(`EnemyType`) unterscheiden sich in der Zielwahl; Rückweg in den
-Zwinger und Ausgang durch das Tor nutzen Breitensuche-Distanzfelder.
+Enemies decide on the next tile at tile centers; the decision logic
+lives in `GameSimulation`. Four types (`EnemyType`) differ in how
+they choose their target; the way back into the pen and the exit
+through the gate use breadth-first-search distance fields.
 
-### Automatisierte Probeläufe
+### Automated trial runs
 
-`desktop/src/main/java/de/mazeflux/desktop/TrialLauncher.java` startet
-das echte Spiel in einem unsichtbaren Fenster mit fester Frame-Zeit
-(1/60 s), steuert es auf Wunsch per `AutoPlayer`, geplanten Wünschen
-oder Tipps und speichert Bildschirmfotos als PNG
-(`./gradlew desktop:trial -Ptrial="..."`, Optionen in `README.md`).
-Dazu bietet `MazeFluxGame` die Einhängepunkte `autoPlayer()` und
+`desktop/src/main/java/de/mazeflux/desktop/TrialLauncher.java` starts
+the real game in an invisible window with a fixed frame time
+(1/60 s), optionally steers it via `AutoPlayer`, scheduled wishes or
+taps, and saves screenshots as PNG
+(`./gradlew desktop:trial -Ptrial="..."`, options in `README.md`).
+For this, `MazeFluxGame` offers the hooks `autoPlayer()` and
 `randomSeed()`.
 
-## Abhängigkeiten
+## Dependencies
 
-* libGDX (Apache-2.0) als einzige Laufzeitbibliothek, inklusive der
-  FreeType-Erweiterung `gdx-freetype` für die Schriftdarstellung
-* JUnit 5 nur im Testumfang
-* Python 3 (nur Standardbibliothek) für die Generatorskripte in
-  `tools/`; nicht für den Build nötig
-* keine Netzwerk-, Analytics- oder proprietären Abhängigkeiten
+* libGDX (Apache-2.0) as the only runtime library, including the
+  FreeType extension `gdx-freetype` for font rendering
+* JUnit 5 in test scope only
+* Python 3 (standard library only) for the generator scripts in
+  `tools/`; not needed for the build
+* no network, analytics or proprietary dependencies

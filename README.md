@@ -104,7 +104,7 @@ build instructions.
 * [docs/LEVEL_FORMAT.md](docs/LEVEL_FORMAT.md) – level file format
 * [docs/GAMEPLAY_RULES.md](docs/GAMEPLAY_RULES.md) – gameplay rules
 * [docs/FDROID_BUILD.md](docs/FDROID_BUILD.md) – F-Droid build instructions
-* [docs/konzept.md](docs/konzept.md) – the original brief (the game departs from it in places)
+* [docs/konzept.md](docs/konzept.md) – the original brief, in German (the game departs from it in places)
 * [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md) – release review of the state before the rebuild
 * [AI_POLICY.md](AI_POLICY.md) – policy on AI assistance
 * [PRIVACY.md](PRIVACY.md) – privacy statement

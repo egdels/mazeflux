@@ -1,65 +1,64 @@
-# F-Droid-Buildanleitung
+# F-Droid build guide
 
-Diese Anleitung beschreibt, wie MazeFlux reproduzierbar aus dem
-Quellcode gebaut wird, insbesondere für den F-Droid-Buildprozess.
+This guide describes how to build MazeFlux reproducibly from source,
+in particular for the F-Droid build process.
 
-## Voraussetzungen
+## Requirements
 
-* JDK 17 (oder neuer)
-* Android SDK mit Plattform 36 und aktuellen Build-Tools
-* keine weiteren Werkzeuge; alle Abhängigkeiten kommen über Gradle
-  aus Maven Central bzw. Google Maven
+* JDK 17 (or newer)
+* Android SDK with platform 36 and current build tools
+* no other tools; all dependencies come via Gradle from Maven Central
+  or Google Maven
 
-Den SDK-Pfad über `local.properties` (`sdk.dir=<pfad>`) oder die
-Umgebungsvariable `ANDROID_HOME` setzen.
+Set the SDK path via `local.properties` (`sdk.dir=<path>`) or the
+environment variable `ANDROID_HOME`.
 
 ## Build
 
 ```bash
-# Unit-Tests der Spiellogik
+# Unit tests of the game logic
 ./gradlew test
 
-# Unsigniertes Release-APK
+# Unsigned release APK
 ./gradlew android:assembleRelease
 ```
 
-Das Ergebnis liegt unter:
+The result is located at:
 
 ```text
 android/build/outputs/apk/release/android-release-unsigned.apk
 ```
 
-F-Droid signiert das APK im eigenen Buildprozess; das Projekt
-enthält bewusst keine Signaturschlüssel.
+F-Droid signs the APK in its own build process; the project
+deliberately contains no signing keys.
 
-## Hinweise für das F-Droid-Rezept
+## Notes for the F-Droid recipe
 
-* Modul/Gradle-Task: `android:assembleRelease`
-* Lizenz: `GPL-3.0-or-later`
-* keine Netzwerkzugriffe während des Builds außer dem Laden der in
-  `settings.gradle` deklarierten Maven-Repositories
-* keine vorgebauten Binärartefakte im Quellbaum; die nativen
-  libGDX-Bibliotheken unter `android/libs/` werden vom Task
-  `copyAndroidNatives` aus den Maven-Artefakten
-  `com.badlogicgames.gdx:gdx-platform` und
-  `com.badlogicgames.gdx:gdx-freetype-platform` extrahiert und können vor dem
-  Build gelöscht werden (`rm -rf android/libs`)
-* keine proprietären Abhängigkeiten, keine Google-Play-Services
-* das Manifest deklariert keinerlei Berechtigungen
-* für reproduzierbare Builds enthält die Release-APK weder
-  Versionsverwaltungs-Infos noch Abhängigkeits-Metadaten, und die
-  ArtProfile-Tasks sind abgeschaltet (keine `baseline.prof`), siehe
-  `android/build.gradle`
+* Module/Gradle task: `android:assembleRelease`
+* License: `GPL-3.0-or-later`
+* no network access during the build apart from fetching the Maven
+  repositories declared in `settings.gradle`
+* no prebuilt binary artifacts in the source tree; the native libGDX
+  libraries under `android/libs/` are extracted by the
+  `copyAndroidNatives` task from the Maven artifacts
+  `com.badlogicgames.gdx:gdx-platform` and
+  `com.badlogicgames.gdx:gdx-freetype-platform` and can be deleted
+  before the build (`rm -rf android/libs`)
+* no proprietary dependencies, no Google Play Services
+* the manifest declares no permissions at all
+* for reproducible builds the release APK contains neither
+  version-control info nor dependency metadata, and the ArtProfile
+  tasks are disabled (no `baseline.prof`), see `android/build.gradle`
 
-## Verifikation
+## Verification
 
-Nach dem Build kann das Manifest des APK geprüft werden:
+After the build, the APK's manifest can be checked:
 
 ```bash
 aapt dump permissions android/build/outputs/apk/release/android-release-unsigned.apk
 ```
 
-Erwartete Ausgabe: keine Berechtigungen außer der von AGP/AndroidX
-automatisch erzeugten, app-eigenen Signaturberechtigung
-`de.mazeflux.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (kein
-Nutzerzugriff, keine Systemberechtigung).
+Expected output: no permissions except the app-private signature
+permission generated automatically by AGP/AndroidX,
+`de.mazeflux.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (no user
+access, not a system permission).

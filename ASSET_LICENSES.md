@@ -1,43 +1,43 @@
-# Asset-Lizenzen
+# Asset licenses
 
-Alle Assets dieses Projekts müssen selbst erstellt oder unter einer
-F-Droid-kompatiblen freien Lizenz verfügbar sein. Jede Quelle wird in
-dieser Datei dokumentiert. Assets mit unklarer Herkunft sind nicht
-zulässig.
+All assets of this project must be self-made or available under a
+free license compatible with F-Droid. Every source is documented in
+this file. Assets of unclear origin are not allowed.
 
-## Übersicht
+## Overview
 
-| Asset | Pfad | Quelle | Autor | Lizenz |
-|-------|------|--------|-------|--------|
-| App-Icon (adaptiv) | `android/src/main/res/drawable/ic_launcher_foreground.xml` | selbst erstellt | MazeFlux-Projekt | GPL-3.0-or-later |
-| Leveldateien 1–10 | `assets/levels/level01.txt` bis `level10.txt` | selbst erzeugt mit `tools/mazegen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Punkt fressen | `assets/sounds/dot.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Energiekugel | `assets/sounds/orb.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Jäger gefressen | `assets/sounds/eat_enemy.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Spieler erwischt | `assets/sounds/caught.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Level geschafft | `assets/sounds/level_clear.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Countdown | `assets/sounds/ready.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Edelstein gefressen | `assets/sounds/gem.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Edelstein erscheint | `assets/sounds/gem_appears.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Zusatzleben | `assets/sounds/extra_life.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Flow-Stufe | `assets/sounds/flow_up.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Game-over | `assets/sounds/game_over.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Soundeffekt Menü | `assets/sounds/menu.wav` | selbst erzeugt mit `tools/sfxgen.py` | MazeFlux-Projekt | GPL-3.0-or-later |
-| Schrift Lato Regular | `assets/fonts/Lato-Regular.ttf` | Lato 1.0, unverändert | Łukasz Dziedzic | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
+| Asset | Path | Source | Author | License |
+|-------|------|--------|--------|---------|
+| App icon (adaptive) | `android/src/main/res/drawable/ic_launcher_foreground.xml` | self-made | MazeFlux project | GPL-3.0-or-later |
+| Level files 1–10 | `assets/levels/level01.txt` to `level10.txt` | self-generated with `tools/mazegen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: dot eaten | `assets/sounds/dot.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: energy orb | `assets/sounds/orb.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: chaser eaten | `assets/sounds/eat_enemy.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: player caught | `assets/sounds/caught.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: level cleared | `assets/sounds/level_clear.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: countdown | `assets/sounds/ready.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: gem eaten | `assets/sounds/gem.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: gem appears | `assets/sounds/gem_appears.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: extra life | `assets/sounds/extra_life.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: flow level | `assets/sounds/flow_up.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: game over | `assets/sounds/game_over.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Sound effect: menu | `assets/sounds/menu.wav` | self-generated with `tools/sfxgen.py` | MazeFlux project | GPL-3.0-or-later |
+| Font Lato Regular | `assets/fonts/Lato-Regular.ttf` | Lato 1.0, unmodified | Łukasz Dziedzic | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) |
 
-Alle Soundeffekte erzeugt das projekteigene Skript `tools/sfxgen.py`
-(Python-Standardbibliothek) aus einfachen Wellenformen und Rauschen;
-es wurden keine fremden Aufnahmen oder Samples verwendet. Skript und
-erzeugte Dateien stehen unter der Projektlizenz GPL-3.0-or-later.
-Die Leveldateien erzeugt ebenso das projekteigene Skript
+All sound effects are generated by the project's own script
+`tools/sfxgen.py` (Python standard library) from simple waveforms and
+noise; no third-party recordings or samples were used. The script and
+the generated files are under the project license GPL-3.0-or-later.
+The level files are likewise generated by the project's own script
 `tools/mazegen.py`.
 
-Alle Spielgrafiken (Spielfigur, Jäger, Labyrinth, Effekte) werden zur
-Laufzeit im Code gemalt (`core/src/main/java/de/mazeflux/core/render/Art.java`);
-es gibt dafür keine Bilddateien. Die Figuren sind eigene Entwürfe und
-lehnen sich an keine Figuren anderer Spiele an.
+All game graphics (player figure, chasers, maze, effects) are painted
+in code at runtime (`core/src/main/java/de/mazeflux/core/render/Art.java`);
+there are no image files for them. The figures are original designs
+and are not modeled on figures from other games.
 
-Die Schrift Lato ist das einzige fremde Asset. Sie steht unter der SIL
-Open Font License 1.1, die das Bündeln mit Software erlaubt; Copyright-
-Hinweis und vollständiger Lizenztext liegen als `assets/fonts/OFL.txt`
-neben der Schriftdatei und werden mit der App ausgeliefert.
+The Lato font is the only third-party asset. It is licensed under the
+SIL Open Font License 1.1, which permits bundling with software; the
+copyright notice and the full license text are included as
+`assets/fonts/OFL.txt` next to the font file and are shipped with the
+app.

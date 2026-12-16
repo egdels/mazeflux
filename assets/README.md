@@ -1,15 +1,14 @@
 # Assets
 
-Dieses Verzeichnis enthält alle Laufzeit-Assets des Spiels
-(Leveldateien, Sounds, Schrift). Es wird vom Desktop- und Android-Modul gemeinsam
-verwendet.
+This directory contains all runtime assets of the game (level files,
+sounds, font). It is shared by the desktop and Android modules.
 
-Jede Datei muss selbst erstellt oder unter einer F-Droid-kompatiblen
-freien Lizenz verfügbar sein und in `../ASSET_LICENSES.md` dokumentiert
-werden.
+Every file must be self-made or available under a free license
+compatible with F-Droid, and must be documented in
+`../ASSET_LICENSES.md`.
 
-Enthalten sind die zehn Leveldateien (`levels/level01.txt` bis
-`levels/level10.txt`, erzeugt mit `../tools/mazegen.py`), die
-Soundeffekte (`sounds/*.wav`, erzeugt mit `../tools/sfxgen.py`) und die
-Schrift. Alle Figuren und das Labyrinth werden zur Laufzeit im Code
-gezeichnet und brauchen keine Bilddateien.
+It contains the ten level files (`levels/level01.txt` to
+`levels/level10.txt`, generated with `../tools/mazegen.py`), the
+sound effects (`sounds/*.wav`, generated with `../tools/sfxgen.py`)
+and the font. All figures and the maze are drawn in code at runtime
+and need no image files.

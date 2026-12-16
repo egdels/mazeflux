@@ -1,37 +1,35 @@
 # Contributing
 
-Danke für dein Interesse an MazeFlux.
+Thank you for your interest in MazeFlux.
 
-## Grundregeln
+## Ground rules
 
-* Spiellogik gehört ausschließlich in das Modul `core` und darf keine
-  Android-Abhängigkeiten enthalten.
-* Kein Code aus bestehenden Spielen übernehmen.
-* Keine Assets ohne nachvollziehbare freie Lizenz; jede Quelle in
-  `ASSET_LICENSES.md` dokumentieren.
-* Keine neuen Berechtigungen, insbesondere keine Internetberechtigung.
-* Keine proprietären Abhängigkeiten, keine Tracking- oder
-  Analysebibliotheken.
-* Neue Abhängigkeiten nur nach Prüfung von Lizenz, Wartungszustand und
-  tatsächlicher Notwendigkeit.
-* Verständlicher Java-Code statt cleverer Kurzlösungen; unnötige
-  Abstraktionen vermeiden.
-* Kleine, thematisch klare Commits.
-* Dokumentation in derselben Änderung aktualisieren wie den Code.
+* Game logic belongs exclusively in the `core` module and must not
+  contain any Android dependencies.
+* Do not copy code from existing games.
+* No assets without a traceable free license; document every source
+  in `ASSET_LICENSES.md`.
+* No new permissions, in particular no internet permission.
+* No proprietary dependencies, no tracking or analytics libraries.
+* New dependencies only after checking license, maintenance status
+  and actual necessity.
+* Readable Java code instead of clever shortcuts; avoid unnecessary
+  abstractions.
+* Small commits with a clear topic.
+* Update the documentation in the same change as the code.
 
-## Qualität
+## Quality
 
-* Vor jedem Pull Request `./gradlew test` ausführen.
-* Neue Spiellogik mit Unit-Tests abdecken; die Simulation muss
-  deterministisch und framerateunabhängig bleiben.
-* Fehlgeschlagene Tests und bekannte Einschränkungen offen
-  dokumentieren.
+* Run `./gradlew test` before every pull request.
+* Cover new game logic with unit tests; the simulation must stay
+  deterministic and independent of the frame rate.
+* Document failed tests and known limitations openly.
 
-## KI-Unterstützung
+## AI assistance
 
-Es gilt die [AI Policy](AI_POLICY.md): KI darf unterstützen, alle
-Änderungen werden von einem Menschen geprüft und verantwortet.
+The [AI Policy](AI_POLICY.md) applies: AI may assist, all changes are
+reviewed and owned by a human.
 
-## Lizenz
+## License
 
-Beiträge werden unter GPL-3.0-or-later eingereicht (siehe `LICENSE`).
+Contributions are submitted under GPL-3.0-or-later (see `LICENSE`).

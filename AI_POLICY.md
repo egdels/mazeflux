@@ -1,27 +1,24 @@
 # AI Policy
 
-Dieses Projekt nutzt KI-Werkzeuge als Unterstützung, nicht als Ersatz
-für menschliche Verantwortung.
+This project uses AI tools as support, not as a replacement for human
+responsibility.
 
-## Grundsätze
+## Principles
 
-* KI darf bei Analyse, Entwurf und Implementierung unterstützen.
-* Alle Änderungen werden von einem Menschen geprüft, bevor sie in den
-  Hauptzweig gelangen.
-* KI-Ausgaben gelten nicht als vertrauenswürdige Quelle. Aussagen zu
-  Code, Lizenzen und Abhängigkeiten müssen eigenständig überprüft
-  werden.
-* Keine ungeprüfte Massenproduktion von Quellcode oder Assets.
-* Die menschliche Verantwortung für Inhalt, Lizenzkonformität und
-  Veröffentlichung bleibt vollständig beim Maintainer.
+* AI may assist with analysis, design and implementation.
+* All changes are reviewed by a human before they reach the main
+  branch.
+* AI output is not considered a trustworthy source. Statements about
+  code, licenses and dependencies must be verified independently.
+* No unreviewed mass production of source code or assets.
+* Human responsibility for content, license compliance and
+  publication remains entirely with the maintainer.
 
-## Abgrenzung
+## Scope
 
-KI-Unterstützung ist nicht gleichzusetzen mit automatisierter oder
-unbeaufsichtigter Veröffentlichung. Releases, Lizenzentscheidungen und
-die Aufnahme neuer Abhängigkeiten erfordern immer eine ausdrückliche
-menschliche Freigabe.
+AI support is not the same as automated or unsupervised publication.
+Releases, license decisions and the adoption of new dependencies
+always require explicit human approval.
 
-Zur Laufzeit des Spiels wird keinerlei KI eingesetzt; das
-Gegnerverhalten basiert ausschließlich auf deterministischen
-Zustandsautomaten und einfacher Wegfindung.
+No AI of any kind is used while the game runs; enemy behavior is
+based solely on deterministic state machines and simple pathfinding.
