@@ -17,7 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Session 5: automated playthrough check for the shipped content.
+ * Automated playthrough check for the shipped content.
  * Exactly ten levels must exist and every level must be solvable: all
  * collectibles and energy items are reachable from the player start
  * (teleport links included), every enemy can reach the player start,

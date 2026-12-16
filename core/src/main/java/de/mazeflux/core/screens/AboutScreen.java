@@ -6,7 +6,7 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: about page. Describes the game neutrally as an
+ * About page. Describes the game neutrally as an
  * open-source maze chase game and links to the highscore and license
  * pages, keeping the start screen down to its four required entries.
  */

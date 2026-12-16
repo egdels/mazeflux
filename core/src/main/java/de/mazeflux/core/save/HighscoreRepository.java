@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Session 6: local highscore list. Keeps the best
+ * Local highscore list. Keeps the best
  * {@link #MAX_ENTRIES} scores in descending order, persisted as a
  * comma-separated string. Purely local, no accounts, no network.
  */

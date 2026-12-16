@@ -22,7 +22,7 @@ import de.mazeflux.core.sim.AutoPlayer;
 /**
  * Application entry point shared by all platforms.
  *
- * Session 6: the game now uses libGDX screens: a main menu leads to
+ * The game uses libGDX screens: a main menu leads to
  * the game, the level selection, the settings and the about page
  * (which links to highscores and licenses). Settings, highscores and
  * the unlocked level are stored locally via {@link KeyValueStore};

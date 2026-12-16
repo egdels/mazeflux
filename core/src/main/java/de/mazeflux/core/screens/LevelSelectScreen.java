@@ -7,7 +7,7 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: level selection. Only levels up to the locally stored
+ * Level selection. Only levels up to the locally stored
  * unlocked level can be started; level 1 is always available.
  */
 public final class LevelSelectScreen extends TextMenuScreen {

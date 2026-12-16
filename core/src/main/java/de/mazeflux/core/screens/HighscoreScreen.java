@@ -7,7 +7,7 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: the local highscore list (best ten finished runs). No
+ * The local highscore list (best ten finished runs). No
  * accounts, no online ranking.
  */
 public final class HighscoreScreen extends TextMenuScreen {

@@ -23,7 +23,7 @@ import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.render.UiScale;
 
 /**
- * Session 6: base class for all text-based menu screens. Renders a
+ * Base class for all text-based menu screens. Renders a
  * title, optional body lines and a list of selectable items. Items
  * can be chosen by touch, or with the keyboard (arrow keys/WASD plus
  * Enter or Space) on desktop; Escape and the Android back key trigger

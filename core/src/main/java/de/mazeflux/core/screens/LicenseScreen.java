@@ -7,7 +7,7 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: license page. Summarizes the project and asset licenses;
+ * License page. Summarizes the project and asset licenses;
  * the full texts ship with the source repository (LICENSE,
  * ASSET_LICENSES.md).
  */

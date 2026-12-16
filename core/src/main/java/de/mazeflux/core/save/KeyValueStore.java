@@ -1,7 +1,7 @@
 package de.mazeflux.core.save;
 
 /**
- * Session 6: minimal key-value persistence abstraction. Production
+ * Minimal key-value persistence abstraction. Production
  * code uses a libGDX-Preferences-backed implementation; tests use an
  * in-memory implementation. Only local storage is allowed, no network
  * and no personal data.

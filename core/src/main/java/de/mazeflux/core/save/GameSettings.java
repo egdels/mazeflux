@@ -1,7 +1,7 @@
 package de.mazeflux.core.save;
 
 /**
- * Session 6: user settings, persisted locally via a
+ * User settings, persisted locally via a
  * {@link KeyValueStore}. No personal data is stored.
  */
 public final class GameSettings {

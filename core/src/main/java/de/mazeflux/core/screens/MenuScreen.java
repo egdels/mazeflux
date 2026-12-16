@@ -8,7 +8,7 @@ import com.badlogic.gdx.Gdx;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: the start screen. As required by the concept it offers
+ * The start screen. As required by the concept it offers
  * at most the four entries play, level selection, settings and about;
  * highscores and licenses are reachable from the about page.
  */

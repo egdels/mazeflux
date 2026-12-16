@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Session 1: verifies the strict level parser including all
+ * Verifies the strict level parser including all
  * validation rules from docs/LEVEL_FORMAT.md.
  */
 class LevelParserTest {

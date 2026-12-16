@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Session 1: acts as the level validator required by the concept.
+ * Acts as the level validator required by the concept.
  * Parses every level file shipped in the shared assets directory and
  * fails with the parser's error message if any file is invalid.
  */

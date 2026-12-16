@@ -10,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Session 6: local persistence of settings, highscores and level
+ * Local persistence of settings, highscores and level
  * progress, exercised against the in-memory store.
  */
 class PersistenceTest {

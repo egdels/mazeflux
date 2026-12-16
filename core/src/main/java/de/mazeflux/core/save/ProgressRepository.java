@@ -1,7 +1,7 @@
 package de.mazeflux.core.save;
 
 /**
- * Session 6: locally stored level progress. Tracks the highest level
+ * Locally stored level progress. Tracks the highest level
  * (1-based) the player has unlocked; level 1 is always available.
  */
 public final class ProgressRepository {

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Session 0 smoke test: verifies that the core module compiles,
+ * Smoke test: verifies that the core module compiles,
  * the test infrastructure works and the game class can be created
  * without a running graphics backend.
  */

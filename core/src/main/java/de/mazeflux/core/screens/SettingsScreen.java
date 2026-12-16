@@ -7,7 +7,7 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Session 6: settings: sound effects and vibration on or off. The
+ * Settings: sound effects and vibration on or off. The
  * choices are persisted locally and take effect immediately.
  */
 public final class SettingsScreen extends TextMenuScreen {
