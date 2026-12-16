@@ -36,4 +36,11 @@ class UiFontTest {
         assertTrue(Files.isRegularFile(Paths.get("..", "assets", UiFont.FONT_PATH)));
         assertTrue(Files.isRegularFile(Paths.get("..", "assets", "fonts", "OFL.txt")));
     }
+
+    @Test
+    void bigScreensGetALargerRasterButNoHugeAtlas() {
+        assertEquals(UiFont.generatedSize(2.625f), UiFont.rasterSize(2.625f, 1f));
+        assertEquals(96f, UiFont.rasterSize(2f, 3f));
+        assertEquals(UiFont.MAX_RASTER, UiFont.rasterSize(2f, 9f));
+    }
 }

@@ -21,15 +21,14 @@ import de.mazeflux.core.sim.EnemyType;
 public final class MenuScreen extends TextMenuScreen {
 
     static final List<String> ITEMS = Arrays.asList(
-            "Spielen", "Level wählen", "Bestenliste", "Einstellungen", "Über das Spiel");
+            "Spielen", "Level wählen", "Spielanleitung", "Bestenliste", "Einstellungen",
+            "Über das Spiel");
 
     private static final String LOGO = "MAZEFLUX";
     private static final Color LOGO_BOTTOM = Palette.PLAYER;
     private static final Color LOGO_TOP = Palette.ACCENT;
 
-    /** What each figure does, under its name. */
-    private static final String[] ROLES = {"das bist du", "jagt dich", "schneidet ab",
-        "kreist ein", "stürmt los"};
+    private String record;
 
     private final Color scratch = new Color();
 
@@ -68,7 +67,7 @@ public final class MenuScreen extends TextMenuScreen {
 
     @Override
     protected float contentHeight(float width, float unit) {
-        return logoSize(width, unit) * 2.6f + castSize(width, unit) * 1.6f + 44f * unit;
+        return logoSize(width, unit) * 2.6f + castSize(width, unit) * 2.2f + 30f * unit;
     }
 
     @Override
@@ -77,7 +76,7 @@ public final class MenuScreen extends TextMenuScreen {
         float logoY = top - logo * 1.75f;
         drawLogo(centerX, logoY, logo, width);
         float cast = castSize(width, unit);
-        drawCast(centerX, logoY - logo * 0.9f - cast * 0.9f, cast, width, unit);
+        drawCast(centerX, logoY - logo * 0.9f - cast * 1.0f, cast, width, unit);
     }
 
     /** The name in bold letters running from mint at the bottom to gold at the top. */
@@ -102,33 +101,50 @@ public final class MenuScreen extends TextMenuScreen {
         }
     }
 
-    /** The cast in a row with their names; a hop runs through the line. */
+    /**
+     * Flux in the middle, the four chasers circling around it on a tilted
+     * orbit; the ones behind are drawn first and smaller.
+     */
     private void drawCast(float centerX, float y, float size, float width, float unit) {
-        float gap = Math.min(width / 5.4f, size * 1.55f);
-        float left = centerX - gap * 2f;
-        for (int i = 0; i < 5; i++) {
-            float x = left + i * gap;
-            float hop = (float) Math.max(0.0, Math.sin(time * 3f - i * 0.7f));
-            hop = hop * hop * hop;
-            float lift = hop * size * 0.35f;
-            figures.shadow(x, y, size * (1f - hop * 0.3f), 1f - hop * 0.5f);
-            String name;
-            if (i == 0) {
-                figures.player(x, y + lift, size, 0f, 0f,
-                        hop > 0.5f ? Figures.Mood.HAPPY : Figures.Mood.NORMAL, 0f,
-                        -0.06f * hop, 1f, 0f, time);
-                name = Figures.PLAYER_NAME;
-            } else {
-                EnemyType type = EnemyType.forIndex(i - 1);
-                figures.chaser(type, x, y + lift, size * 0.98f, -1f, 0f,
-                        hop > 0.6f ? Figures.Look.CHARGING : Figures.Look.NORMAL, 0f, time, i);
-                name = Figures.name(type);
+        float rx = Math.min(width * 0.36f, size * 2.6f);
+        float ry = size * 0.45f;
+        // Behind Flux first, then Flux, then the ones in front.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < 4; i++) {
+                double a = time * 0.9f + i * Math.PI / 2;
+                float sin = (float) Math.sin(a);
+                boolean behind = sin > 0f;
+                if (behind != (pass == 0)) {
+                    continue;
+                }
+                float x = centerX + (float) Math.cos(a) * rx;
+                float cy = y + sin * ry;
+                float depth = 0.85f - 0.15f * sin;
+                float dx = (float) -Math.sin(a);
+                figures.shadow(x, cy - size * 0.05f, size * depth * 0.8f, 0.8f);
+                figures.chaser(EnemyType.forIndex(i), x, cy, size * 0.8f * depth,
+                        dx > 0f ? 1f : -1f, 0f, Figures.Look.NORMAL, 0f, time, i);
             }
-            Color nameColor = i == 0 ? Palette.PLAYER : Palette.enemy(EnemyType.forIndex(i - 1));
-            brush.text(font, name, x, y - size * 0.82f, 9f * unit, nameColor, 1f, 0);
-            brush.text(font, ROLES[i], x, y - size * 0.82f - 15f * unit, 7f * unit,
-                    Palette.TEXT_DIM, 1f, 0);
+            if (pass == 0) {
+                float hop = (float) Math.abs(Math.sin(time * 2.2f)) * size * 0.12f;
+                figures.shadow(centerX, y - size * 0.1f, size * 1.2f, 1f);
+                float look = (float) Math.cos(time * 0.9f);
+                figures.player(centerX, y + hop, size * 1.3f, look > 0.4f ? 1f
+                        : (look < -0.4f ? -1f : 0f), 0f,
+                        (time % 3.3f) < 0.12f ? Figures.Mood.BLINK : Figures.Mood.HAPPY, 0f, 0f,
+                        1f, 0f, time);
+            }
         }
+        if (record != null) {
+            brush.text(font, record, centerX, y - size * 1.25f, 9f * unit, Palette.ACCENT, 1f, 0);
+        }
+    }
+
+    @Override
+    public void show() {
+        super.show();
+        java.util.List<Integer> scores = game.highscores().highscores();
+        record = scores.isEmpty() ? null : "Rekord: " + scores.get(0);
     }
 
     @Override
@@ -141,9 +157,12 @@ public final class MenuScreen extends TextMenuScreen {
                 game.setScreen(new LevelSelectScreen(game));
                 break;
             case 2:
-                game.setScreen(new HighscoreScreen(game));
+                game.setScreen(new HelpScreen(game));
                 break;
             case 3:
+                game.setScreen(new HighscoreScreen(game));
+                break;
+            case 4:
                 game.setScreen(new SettingsScreen(game));
                 break;
             default:

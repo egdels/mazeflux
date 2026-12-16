@@ -29,23 +29,27 @@ public final class Palette {
     public static final Color ACCENT = rgb(0xFFD166);
 
     /**
-     * Level themes: wall color and a contrasting orb color. Seven themes
-     * against ten mazes, so a repeated maze comes back in another color.
+     * Level themes: wall color and a contrasting orb color. Orbs are lime
+     * or magenta, far in hue from every chaser and the player; no theme
+     * pairs blue walls with yellow orbs.
      */
     private static final Color[] WALLS = {
-        rgb(0xE84393), rgb(0x3D6BFF), rgb(0xF07A2A), rgb(0x8A5CF0), rgb(0x14A3B8),
-        rgb(0xD6334A), rgb(0x6CC24A), rgb(0xD9A21B), rgb(0x2FB58C), rgb(0x2D9CFF),
+        rgb(0xE84393), rgb(0x14A3B8), rgb(0xF07A2A), rgb(0x7A4FE0), rgb(0x2FB58C),
+        rgb(0xD6334A), rgb(0x5B6CFF), rgb(0xD9A21B), rgb(0x6CC24A), rgb(0xB84DE0),
     };
     private static final Color[] ORBS = {
-        rgb(0x5CF2FF), rgb(0xFFD166), rgb(0x7DF9FF), rgb(0xFFD166), rgb(0xFF7AD0),
-        rgb(0xC8FF5C), rgb(0xB78CFF), rgb(0x7DF9FF), rgb(0xFF7AD0), rgb(0xFFB15C),
+        rgb(0xC8FF5C), rgb(0xFF5CD6), rgb(0xC8FF5C), rgb(0xC8FF5C), rgb(0xFF5CD6),
+        rgb(0xC8FF5C), rgb(0xFF5CD6), rgb(0xFF5CD6), rgb(0xFF5CD6), rgb(0xC8FF5C),
     };
 
     private Palette() {
     }
 
     private static int theme(int level) {
-        return (Math.max(level, 1) - 1) % WALLS.length;
+        int index = Math.max(level, 1) - 1;
+        // Every further round through the mazes shifts the colours by three,
+        // so a repeated maze comes back looking different.
+        return (index + index / WALLS.length * 3) % WALLS.length;
     }
 
     /** @return the wall color of the given 1-based level */

@@ -24,7 +24,6 @@ import de.mazeflux.core.sim.Player;
 public final class WorldRenderer implements Disposable {
 
     /** Dots left from which the last ones glow. */
-    private static final int LAST_DOTS = 15;
 
     private final Brush brush;
     private final Effects effects;
@@ -162,6 +161,7 @@ public final class WorldRenderer implements Disposable {
         drawDotPointer(sim, alpha, clock);
         if (sim.state() != GameState.GAME_OVER) {
             drawFlowRing(sim, alpha);
+            drawParticles();
             drawPlayer(sim, alpha, clock);
         }
         drawEffects(font);
@@ -278,7 +278,7 @@ public final class WorldRenderer implements Disposable {
 
     private void drawDots(GameSimulation sim, Color wall, float clock) {
         scratch.set(Palette.DOT).lerp(wall, 0.18f);
-        boolean last = sim.dots().size() <= LAST_DOTS;
+        boolean last = sim.dots().size() <= POINTER_DOTS;
         float pulse = 0.5f + 0.5f * (float) Math.sin(clock * 6f);
         for (GridPosition dot : sim.dots()) {
             float x = screenX(dot.x());
@@ -287,7 +287,9 @@ public final class WorldRenderer implements Disposable {
                 brush.glow(Art.Sprite.GLOW, x, y, tile * (1f + 0.4f * pulse), scratch,
                         0.4f + 0.3f * pulse);
             }
-            brush.draw(Art.Sprite.DISC, x, y, tile * (last ? 0.25f : 0.19f), scratch, 1f);
+            // Dots are small diamonds, not round pellets.
+            float d = tile * (last ? 0.24f : 0.17f);
+            brush.draw(Art.Sprite.SQUARE, x, y, d, d, 45f, scratch, 1f);
         }
         Color orb = Palette.orb(sim.difficulty().level());
         float beat = 0.5f + 0.5f * (float) Math.sin(clock * 9.4f);
@@ -360,11 +362,11 @@ public final class WorldRenderer implements Disposable {
         float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
         float travel = (clock * 1.6f) % 1f;
         float a = 0.9f * (1f - travel * 0.6f);
-        float reach = tile * (0.75f + 0.35f * travel);
+        float reach = tile * (1.1f + 0.4f * travel);
         float x = screenX(px) + dx * reach;
         float y = screenY(py) + dy * reach;
         brush.glow(Art.Sprite.GLOW, x, y, tile * 1.1f, Palette.ACCENT, 0.4f * a);
-        float arm = tile * 0.55f;
+        float arm = tile * 0.8f;
         float thick = tile * 0.26f;
         double rad = Math.toRadians(angle);
         float bx = (float) Math.cos(rad) * arm * 0.25f;
@@ -399,8 +401,17 @@ public final class WorldRenderer implements Disposable {
         if (left < 0.3f) {
             flowColor.lerp(Palette.enemy(EnemyType.BRUTE), 1f - left / 0.3f);
         }
-        brush.glow(Art.Sprite.RING, x, y, tile * (1.15f + 0.6f * left), flowColor,
-                0.35f + 0.4f * left);
+        // A clock of small beads around the player: they go out one by one,
+        // clockwise from the top, as the time to the next dot runs out.
+        int beads = 16;
+        int lit = (int) Math.ceil(left * beads);
+        float radius = tile * 0.72f;
+        float bead = tile * 0.13f;
+        for (int i = 0; i < lit; i++) {
+            double a = Math.PI / 2 - (beads - 1 - i) * 2 * Math.PI / beads;
+            brush.draw(Art.Sprite.DISC, x + (float) Math.cos(a) * radius,
+                    y + (float) Math.sin(a) * radius, bead, flowColor, 0.9f);
+        }
     }
 
     private void drawPlayer(GameSimulation sim, float alpha, float clock) {
@@ -410,7 +421,7 @@ public final class WorldRenderer implements Disposable {
         Direction direction = player.direction();
         float dx = direction == null ? 0f : direction.dx();
         float dy = direction == null ? 0f : -direction.dy();
-        float size = tile * 1.12f;
+        float size = tile * 1.2f;
         float scale = 1f;
         float rotation = 0f;
         float squash = 0f;
@@ -536,7 +547,7 @@ public final class WorldRenderer implements Disposable {
         } else if (!enemy.isScared()) {
             brush.glow(Art.Sprite.GLOW, x, y, tile * 1.4f, body, 0.2f);
         }
-        figures.chaser(enemy.type(), x, y, tile * 1.1f, dx, dy, look, warn, clock, enemy.index());
+        figures.chaser(enemy.type(), x, y, tile * 1.25f, dx, dy, look, warn, clock, enemy.index());
     }
 
     /** "Level n" / "Bereit?" and "Los!" under the portal, where the eye already is. */
@@ -588,12 +599,16 @@ public final class WorldRenderer implements Disposable {
         }
     }
 
-    private void drawEffects(BitmapFont font) {
+    /** Sparks and puffs, under the player so they never sit on its face. */
+    private void drawParticles() {
         for (Effects.Particle p : effects.particles()) {
             if (p.sprite != Art.Sprite.GLOW) {
                 drawParticle(p);
             }
         }
+    }
+
+    private void drawEffects(BitmapFont font) {
         float left = originX;
         float right = originX + tile * mapWidth;
         for (Effects.Popup p : effects.popups()) {

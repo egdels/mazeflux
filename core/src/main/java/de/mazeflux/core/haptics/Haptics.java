@@ -15,4 +15,9 @@ public interface Haptics {
 
     /** Plays the given effect if the platform supports it. */
     void perform(HapticEffect effect);
+
+    /** @return whether the device can give haptic feedback at all */
+    default boolean available() {
+        return true;
+    }
 }

@@ -49,4 +49,13 @@ class GameScreenRulesTest {
         assertEquals(1, GameScreen.mazeOf(11));
         assertEquals(3, GameScreen.mazeOf(23));
     }
+
+    @Test
+    void theLevelClearCardWaitsWhileTheShadeCoversTheGame() {
+        float late = GameScreen.CLEAR_SECONDS + 1f;
+        assertTrue(GameScreen.movesOnFromClear(true, GameState.LEVEL_CLEAR, late));
+        assertFalse(GameScreen.movesOnFromClear(false, GameState.LEVEL_CLEAR, late));
+        assertFalse(GameScreen.movesOnFromClear(true, GameState.LEVEL_CLEAR, 0.5f));
+        assertFalse(GameScreen.movesOnFromClear(true, GameState.RUNNING, late));
+    }
 }

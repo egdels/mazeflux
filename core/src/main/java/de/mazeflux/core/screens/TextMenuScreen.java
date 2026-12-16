@@ -176,9 +176,16 @@ public abstract class TextMenuScreen extends ScreenAdapter {
             drawHeader(width, unit);
         }
         float bodySize = menuLayout.bodySize;
+        // Long lines shrink the body text so every line fits the width.
+        float widest = 0f;
+        for (String line : body) {
+            widest = Math.max(widest, brush.measure(font, line, bodySize));
+        }
+        float room = width - 32f * unit;
+        float textSize = widest > room ? bodySize * room / widest : bodySize;
         float y = menuLayout.bodyTop - bodySize;
         for (String line : body) {
-            brush.text(font, line, width / 2f, y, bodySize, Palette.TEXT_DIM, 1f, 0);
+            brush.text(font, line, width / 2f, y, textSize, Palette.TEXT, 0.92f, 0);
             y -= menuLayout.bodyStep;
         }
         if (content > 0f) {
@@ -346,8 +353,11 @@ public abstract class TextMenuScreen extends ScreenAdapter {
             for (int attempt = 0; attempt < 6; attempt++) {
                 layout = computeOnce(width, height, unit, insetTop, insetBottom, header,
                         bodyLines, contentHeight, itemCount, columns, placement);
-                if (layout.items.isEmpty()
-                        || layout.items.get(layout.items.size() - 1).y >= insetBottom) {
+                // Screens without items (help, best list) must fit their content.
+                float lowest = layout.items.isEmpty()
+                        ? layout.contentTop - contentHeight
+                        : layout.items.get(layout.items.size() - 1).y;
+                if (lowest >= insetBottom) {
                     return layout;
                 }
                 unit *= 0.85f;
@@ -367,7 +377,7 @@ public abstract class TextMenuScreen extends ScreenAdapter {
                     backSize, backSize);
             float titleSize = 21f * unit;
             float titleY = top - headerHeight / 2f;
-            float bodySize = 9f * unit;
+            float bodySize = 10.5f * unit;
             float bodyStep = bodySize * 2.3f;
             float bodyTop = top - headerHeight - 10f * unit;
             float bottom = insetBottom + 24f * unit;

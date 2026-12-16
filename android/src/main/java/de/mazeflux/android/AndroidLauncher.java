@@ -47,6 +47,8 @@ public class AndroidLauncher extends AndroidApplication {
             // Notification shade or a system dialog: stop the chase. The
             // render thread owns the game, so hand the call over.
             postRunnable(game::focusLost);
+        } else if (hasFocus && game != null) {
+            postRunnable(game::focusGained);
         }
     }
 }

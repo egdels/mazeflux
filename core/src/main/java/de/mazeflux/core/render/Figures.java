@@ -39,6 +39,8 @@ public final class Figures {
     private static final Color SWEAT = Palette.rgb(0x9FE7FF);
 
     private final Brush brush;
+    private static final Color CHEEK = new Color(0xFF8FA8FF);
+    private static final Color SCARED_BODY = new Color(0x2E3350FF);
     private final Color scaredColor = new Color(Palette.ACCENT);
     private final Color body = new Color();
     private final Color rim = new Color();
@@ -67,6 +69,10 @@ public final class Figures {
                        float squash, float scale, float rotation, float clock) {
         if (scale <= 0f) {
             return;
+        }
+        if (mood != Mood.HURT) {
+            // Only a hint of stretch while running: Flux stays round.
+            squash = Math.max(-0.08f, Math.min(0.08f, squash));
         }
         float sx = scale * (1f + (dx != 0f ? squash : -squash));
         float sy = scale * (1f + (dy != 0f ? squash : -squash));
@@ -133,8 +139,14 @@ public final class Figures {
         } else if (mood == Mood.SLEEP) {
             brush.draw(Art.Sprite.DISC, faceX, mouthY, r * 0.16f, r * 0.12f, 0f, Palette.MOUTH, 1f);
         } else {
-            brush.draw(Art.Sprite.DISC, faceX, mouthY, r * (0.4f + 0.12f * open),
-                    r * (0.12f + 0.42f * open), 0f, Palette.MOUTH, 1f);
+            // Munching: a small smile and puffed, blushing cheeks.
+            brush.draw(Art.Sprite.SMILE, faceX, mouthY + r * 0.08f, r * 0.46f, r * 0.46f, 0f,
+                    Palette.MOUTH, 1f);
+            for (int side = -1; side <= 1; side += 2) {
+                brush.draw(Art.Sprite.DISC, faceX + side * r * 0.5f, mouthY + r * 0.1f,
+                        r * (0.2f + 0.12f * open), r * (0.14f + 0.08f * open), 0f, CHEEK,
+                        0.55f + 0.35f * open);
+            }
         }
     }
 
@@ -159,12 +171,13 @@ public final class Figures {
         if (scared) {
             // One strong signal colour for every edible chaser: the colour
             // of the level's orb, so orb and prey belong together visibly.
-            body.set(scaredColor);
-            rim.set(scaredColor).lerp(Color.WHITE, 0.75f);
+            // Edible: a dark silhouette outlined in the orb's colour, unlike
+            // any chaser's own colour; near the end the outline flashes white.
+            body.set(SCARED_BODY);
+            rim.set(scaredColor);
             if (look == Look.SCARED_ENDING && warn > 0f) {
-                // The end flashes the whole body white.
-                body.lerp(Color.WHITE, 0.8f * warn);
-                rim.set(scaredColor);
+                rim.lerp(Color.WHITE, warn);
+                body.lerp(scaredColor, 0.35f * warn);
             }
         } else if (warn > 0f) {
             rim.lerp(Palette.ACCENT, warn);
@@ -255,12 +268,14 @@ public final class Figures {
             }
             brush.draw(Art.Sprite.DISC, ex, ey, eye, eyeH, 0f, Palette.EYE_WHITE, 1f);
             brush.draw(Art.Sprite.DISC, ex + dx * eye * 0.16f, ey + dy * eye * 0.1f,
-                    eye * (fierce ? 0.34f : 0.48f), eyeH * (fierce ? 0.5f : 0.66f), 0f,
+                    eye * (fierce || type == EnemyType.BRUTE ? 0.34f : 0.48f),
+                    eyeH * (fierce || type == EnemyType.BRUTE ? 0.5f : 0.66f), 0f,
                     Palette.PUPIL, 1f);
             switch (type) {
                 case BRUTE:
-                    brush.draw(Art.Sprite.BROW, ex - side * r * 0.02f, ey + eye * 0.5f,
-                            eye * 1.05f, eye * 0.34f, side * -24f, Palette.PUPIL, 1f);
+                    // Inner ends down: an angry frown pressed onto the eyes.
+                    brush.draw(Art.Sprite.BROW, ex - side * r * 0.02f, ey + eye * 0.36f,
+                            eye * 1.1f, eye * 0.36f, side * 24f, Palette.PUPIL, 1f);
                     break;
                 case DART:
                     // Heavy lids make the eyes narrow and sly.

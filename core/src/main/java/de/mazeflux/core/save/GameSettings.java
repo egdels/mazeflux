@@ -8,6 +8,7 @@ public final class GameSettings {
 
     static final String KEY_SOUND = "soundEnabled";
     static final String KEY_HAPTICS = "hapticsEnabled";
+    static final String KEY_SHAKE = "shakeEnabled";
 
     private final KeyValueStore store;
 
@@ -39,6 +40,17 @@ public final class GameSettings {
     /** Toggles haptic feedback and persists the new value. */
     public void toggleHaptics() {
         store.putBoolean(KEY_HAPTICS, !hapticsEnabled());
+        store.flush();
+    }
+
+    /** @return whether the screen shakes on hits and eaten chasers (default: on) */
+    public boolean shakeEnabled() {
+        return store.getBoolean(KEY_SHAKE, true);
+    }
+
+    /** Toggles screen shake and persists the new value. */
+    public void toggleShake() {
+        store.putBoolean(KEY_SHAKE, !shakeEnabled());
         store.flush();
     }
 }

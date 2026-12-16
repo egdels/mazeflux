@@ -95,4 +95,14 @@ class TextMenuScreenLayoutTest {
         assertTrue(withContent.item(0).y + withContent.item(0).height
                 <= withContent.contentTop - 600f);
     }
+
+    @Test
+    void aScreenWithoutItemsShrinksItsContentToFit() {
+        float height = 1080f;
+        float content = 460f * UNIT;
+        TextMenuScreen.MenuLayout menu = TextMenuScreen.MenuLayout.compute(WIDTH, height, UNIT,
+                0f, 0f, true, 0, content, 0, 1);
+        assertTrue(menu.unit < UNIT);
+        assertTrue(menu.contentTop - content * menu.unit / UNIT >= 0f);
+    }
 }

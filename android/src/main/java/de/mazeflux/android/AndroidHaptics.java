@@ -26,10 +26,18 @@ final class AndroidHaptics implements Haptics {
 
     private final Activity activity;
     private final boolean richEffects;
+    private final boolean hasVibrator;
 
     AndroidHaptics(Activity activity) {
         this.activity = activity;
         this.richEffects = supportsRichEffects(activity);
+        Vibrator vibrator = activity.getSystemService(Vibrator.class);
+        this.hasVibrator = vibrator != null && vibrator.hasVibrator();
+    }
+
+    @Override
+    public boolean available() {
+        return hasVibrator;
     }
 
     @Override

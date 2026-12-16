@@ -114,10 +114,10 @@ public final class Hud {
         public boolean side;
     }
 
-    /** The meter's label per flow level: what each dot is worth. */
+    /** The meter's label per flow level: the multiplier on every dot. */
     private static final String[] FLOW_LABELS = {
-        "Punkte \u00d71", "Punkte \u00d72", "Punkte \u00d73", "Punkte \u00d74", "Punkte \u00d75",
-        "Punkte \u00d76",
+        "Flow \u00d71", "Flow \u00d72", "Flow \u00d73", "Flow \u00d74", "Flow \u00d75",
+        "Flow \u00d76",
     };
 
     /** A number's text, built only when the number changes. */
@@ -212,7 +212,7 @@ public final class Hud {
         layout.pauseButton.set(right - button - 10f * u, top - button - 10f * u, button, button);
         float margin = 8f * u;
         layout.play.set(left + column + margin, insets.bottom + margin,
-                right - left - 2f * column - 2f * margin, top - insets.bottom - 2f * margin);
+                right - left - column - 2f * margin - 50f * u, top - insets.bottom - 2f * margin);
         layout.footer.set(0, 0, 0, 0);
         return layout;
     }
@@ -300,7 +300,13 @@ public final class Hud {
         } else {
             drawFlow(sim, font, centerX, valueY - 2f * u, u, time);
             float valueWidth = brush.measure(font, scoreText.of(sim.score()), value);
-            drawLives(sim, left + valueWidth + 16f * u, valueY, 15f * u, time);
+            drawLives(sim, left + valueWidth + 18f * u, valueY, 20f * u, time);
+            // No footer: the dots left go under the record.
+            String dots = dotsText.of(sim.dotsLeft());
+            float dotsY = bar.y + 3f * u;
+            brush.text(font, dots, bestX, dotsY, 8f * u, Palette.TEXT_DIM, 1f, 1);
+            brush.draw(Art.Sprite.SQUARE, bestX - brush.measure(font, dots, 8f * u) - 9f * u,
+                    dotsY, 6f * u, 6f * u, 45f, Palette.DOT, 1f);
         }
         if (showPause(sim.state())) {
             drawPauseButton(layout.pauseButton, sim.state() == GameState.PAUSED);
@@ -398,6 +404,34 @@ public final class Hud {
                 alpha);
     }
 
+    /** @return the unit at which the card, with the figure on top, fits the height */
+    static float cardUnit(Card card, float unit, float playHeight) {
+        float needed = cardHeight(card, 1f) + (card.mood != null ? 50f : 10f) + 10f;
+        return Math.min(unit, playHeight / needed);
+    }
+
+    /** @return the card's height in pixels for the given unit */
+    static float cardHeight(Card card, float u) {
+        float height = 22f * u * 2f + 24f * u;
+        if (card.mood != null) {
+            height += 18f * u;
+        }
+        if (card.big != null) {
+            height += 26f * u * 1.9f;
+        }
+        height += card.lines.size() * 10f * u * 2.4f;
+        if (card.gemsGot >= 0 && card.gemsShown > 0) {
+            height += 22f * u * 1.7f;
+        }
+        if (!card.buttons.isEmpty()) {
+            height += 10f * u + card.buttons.size() * 48f * u + (card.buttons.size() - 1) * 10f * u;
+        }
+        if (card.hint != null) {
+            height += 10f * u * 2.6f;
+        }
+        return height;
+    }
+
     /**
      * Draws a card over the play area and lays out its buttons (their
      * boxes are set for hit tests).
@@ -405,8 +439,10 @@ public final class Hud {
      * @param pressed the button being pressed, or null
      */
     public void card(Card card, BitmapFont font, Color tint, float time, Button pressed) {
-        float u = layout.unit;
         Rectangle play = layout.play;
+        // Every size below scales with the unit: shrink it so a tall card
+        // (with the figure on top) fits the play area, e.g. in landscape.
+        float u = cardUnit(card, layout.unit, play.height);
         float titleSize = 24f * u;
         float bigSize = 26f * u;
         float lineSize = 10f * u;
@@ -415,23 +451,7 @@ public final class Hud {
         float padding = 22f * u;
         float gemSize = 22f * u;
         float width = Math.min(play.width - 24f * u, 330f * u);
-        float height = padding * 2f + titleSize;
-        if (card.mood != null) {
-            height += 18f * u;
-        }
-        if (card.big != null) {
-            height += bigSize * 1.9f;
-        }
-        height += card.lines.size() * lineSize * 2.4f;
-        if (card.gemsGot >= 0 && card.gemsShown > 0) {
-            height += gemSize * 1.7f;
-        }
-        if (!card.buttons.isEmpty()) {
-            height += gap + card.buttons.size() * buttonH + (card.buttons.size() - 1) * gap;
-        }
-        if (card.hint != null) {
-            height += lineSize * 2.6f;
-        }
+        float height = cardHeight(card, u);
         float cx = play.x + play.width / 2f;
         float cy = card.high ? play.y + play.height * 0.66f : play.y + play.height / 2f;
         cy = Math.min(cy, play.y + play.height - height / 2f - (card.mood != null ? 50f : 10f) * u);
@@ -449,7 +469,6 @@ public final class Hud {
             float size = 58f * u;
             float hop = card.mood == Figures.Mood.HAPPY
                     ? Math.abs((float) Math.sin(time * 5f)) * 8f * u : 0f;
-            figures.shadow(cx, top + 2f * u, size, 0.8f);
             figures.player(cx, top + size * 0.32f + hop, size, 0f, 0f, card.mood, 0f, 0f, 1f, 0f,
                     time);
             top -= 18f * u;
@@ -469,7 +488,12 @@ public final class Hud {
         if (card.gemsGot >= 0 && card.gemsShown > 0) {
             y -= gemSize * 1.7f;
             float step = gemSize * 1.4f;
-            float x0 = cx - (card.gemsShown - 1) * step / 2f;
+            String gemLabel = "Edelsteine " + card.gemsGot + "/" + card.gemsShown;
+            float labelW = brush.measure(font, gemLabel, lineSize);
+            float rowW = labelW + 12f * u + card.gemsShown * step;
+            brush.text(font, gemLabel, cx - rowW / 2f, y + gemSize * 0.85f, lineSize,
+                    Palette.TEXT, 1f, -1);
+            float x0 = cx - rowW / 2f + labelW + 12f * u + step / 2f;
             for (int i = 0; i < card.gemsShown; i++) {
                 boolean got = i < card.gemsGot;
                 float gx = x0 + i * step;
@@ -498,7 +522,7 @@ public final class Hud {
             y -= buttonH + gap;
         }
         if (card.hint != null) {
-            float blink = 0.55f + 0.45f * (float) Math.sin(time * 4f);
+            float blink = 0.8f + 0.2f * (float) Math.sin(time * 4f);
             brush.text(font, card.hint, cx, y - lineSize * 0.6f, lineSize * 0.95f, Palette.TEXT_DIM,
                     blink, 0);
         }

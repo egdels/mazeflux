@@ -58,7 +58,8 @@ public final class LevelSelectScreen extends TextMenuScreen {
             thumbs.add(thumb);
             regions.add(new TextureRegion(thumb));
         }
-        body = Collections.singletonList("Freigeschaltet: Level 1 bis " + unlocked);
+        body = Collections.singletonList(unlocked + " von " + MazeFluxGame.LEVEL_COUNT
+                + " Levels freigeschaltet");
     }
 
     @Override
@@ -83,7 +84,8 @@ public final class LevelSelectScreen extends TextMenuScreen {
 
     @Override
     protected int gridColumns(float width, float unit) {
-        return width > Gdx.graphics.getHeight() ? 5 : 3;
+        // Two rows of five in landscape, five rows of two in portrait.
+        return width > Gdx.graphics.getHeight() ? 5 : 2;
     }
 
     @Override

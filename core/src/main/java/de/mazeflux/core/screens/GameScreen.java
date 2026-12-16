@@ -89,7 +89,6 @@ public final class GameScreen extends ScreenAdapter {
 
     /** Statistics of the current level for the level-clear card. */
     private int levelStartScore;
-    private int levelStartLives;
     private int bestFlow;
     private int gemsShown;
     private int gemsEaten;
@@ -180,16 +179,15 @@ public final class GameScreen extends ScreenAdapter {
                 game.showMenu();
                 break;
             case RETRY:
-                // A continue: the level again with fresh lives and the points
-                // the level began with; it counts as a new run for the list.
+                // The same level again as a new run: three lives, no points,
+                // so continuing cannot pile up scores in the best list.
                 bestAtStart = Math.max(bestAtStart, simulation.score());
-                startLevel(levelNumber, GameSimulation.STARTING_LIVES, levelStartScore);
-                scoreSubmitted = false;
-                newBest = false;
+                startLevel(levelNumber, GameSimulation.STARTING_LIVES, 0);
                 break;
             case RESTART_LEVEL:
-                // Same level from its start, with the lives and score it began with.
-                startLevel(levelNumber, levelStartLives, levelStartScore);
+                // The level from its start with the lives left now; the
+                // points scored in it are lost.
+                startLevel(levelNumber, simulation.lives(), levelStartScore);
                 break;
             case TOGGLE_SOUND:
                 game.settings().toggleSound();
@@ -222,6 +220,20 @@ public final class GameScreen extends ScreenAdapter {
         return (levelNumber - 1) % MazeFluxGame.LEVEL_COUNT + 1;
     }
 
+    private static final String[] COUNTDOWN = {"0", "1", "2", "3", "4", "5", "6", "7", "8",
+        "9"};
+
+    /**
+     * @return whether the level-clear card moves on by itself: never while
+     *         the shade or a dialog covers the game
+     */
+    static boolean movesOnFromClear(boolean focused, GameState state, float stateTime) {
+        return focused && state == GameState.LEVEL_CLEAR && stateTime >= CLEAR_SECONDS;
+    }
+
+    /** False while the shade or a dialog covers the game. */
+    private boolean focused = true;
+
     private void startLevel(int number, int lives, int score) {
         levelNumber = number;
         if (score == 0) {
@@ -234,6 +246,10 @@ public final class GameScreen extends ScreenAdapter {
         simulation = new GameSimulation(level, game.randomSeed(),
                 DifficultySettings.forLevel(number), lives, score);
         simulation.setEventListener(new Events());
+        if (!focused) {
+            // Started behind the shade (e.g. a tap on a card): wait paused.
+            simulation.pause();
+        }
         effects.clear();
         world.resetAnimation();
         burstShown = false;
@@ -241,11 +257,17 @@ public final class GameScreen extends ScreenAdapter {
         hitStop = 0f;
         confettiLeft = 0f;
         levelStartScore = score;
-        levelStartLives = lives;
         bestFlow = 0;
         gemsShown = 0;
         gemsEaten = 0;
         game.sounds().play(SoundEffect.READY, 1f, 0.8f);
+    }
+
+    /** Shakes the screen unless the player switched it off. */
+    private void shake(float strength) {
+        if (game.settings().shakeEnabled()) {
+            effects.shake(strength);
+        }
     }
 
     private void nextLevel() {
@@ -313,8 +335,7 @@ public final class GameScreen extends ScreenAdapter {
             effects.update(delta);
             time += delta;
         }
-        if (simulation.state() == GameState.LEVEL_CLEAR
-                && simulation.stateTime() >= CLEAR_SECONDS) {
+        if (movesOnFromClear(focused, simulation.state(), simulation.stateTime())) {
             nextLevel();
         }
         spawnContinuousEffects(delta);
@@ -408,7 +429,8 @@ public final class GameScreen extends ScreenAdapter {
                 built = new Hud.Card().title("Geschafft!", Palette.ACCENT).high()
                         .figure(Figures.Mood.HAPPY)
                         .big("+" + points, Palette.TEXT)
-                        .line("Höchster Multiplikator \u00d7" + (bestFlow + 1), Palette.PLAYER);
+                        .line("Bester Flow \u00d7" + (bestFlow + 1), Palette.PLAYER)
+                        .line("Weiter: Level " + (levelNumber + 1), Palette.wall(levelNumber + 1));
                 if (gemsShown > 0) {
                     built.gems(gemsEaten, gemsShown);
                 }
@@ -430,8 +452,7 @@ public final class GameScreen extends ScreenAdapter {
                 built.line("Erreicht: Level " + levelNumber, Palette.TEXT_DIM);
                 if (acceptsContinue(GameState.GAME_OVER, simulation.stateTime())) {
                     if (levelNumber > 1) {
-                        built.button("Weiter ab Level " + levelNumber, Hud.Action.RETRY, true);
-                        built.line("mit den Punkten vom Levelstart", Palette.TEXT_DIM);
+                        built.button("Nochmal ab Level " + levelNumber, Hud.Action.RETRY, true);
                         built.button("Neues Spiel ab Level 1", Hud.Action.NEW_GAME, false);
                     } else {
                         built.button("Nochmal", Hud.Action.RETRY, true);
@@ -453,7 +474,7 @@ public final class GameScreen extends ScreenAdapter {
         brush.glow(Art.Sprite.GLOW, cx, cy, 160f * u, tint, 0.5f);
         brush.glow(Art.Sprite.RING, cx, cy, 120f * u * (1.2f - phase * 0.4f), Palette.ACCENT,
                 0.6f * phase);
-        brush.outlinedText(font, String.valueOf(Math.max(1, number)), cx, cy, size,
+        brush.outlinedText(font, COUNTDOWN[Math.min(9, Math.max(1, number))], cx, cy, size,
                 Palette.ACCENT, 1f);
     }
 
@@ -481,9 +502,10 @@ public final class GameScreen extends ScreenAdapter {
                 trailTimer = 0.04f;
                 float x = (float) Math.random() * level.tileMap().width();
                 float y = (float) Math.random() * level.tileMap().height() * 0.7f;
-                Color[] colors = {Palette.ACCENT, Palette.PLAYER,
-                        Palette.wall(levelNumber), Palette.orb(levelNumber)};
-                effects.explode(x, y, colors[(int) (Math.random() * colors.length)], 16, 6f,
+                int pick = (int) (Math.random() * 4);
+                Color color = pick == 0 ? Palette.ACCENT : pick == 1 ? Palette.PLAYER
+                        : pick == 2 ? Palette.wall(levelNumber) : Palette.orb(levelNumber);
+                effects.explode(x, y, color, 16, 6f,
                         0.4f);
             }
         }
@@ -504,8 +526,12 @@ public final class GameScreen extends ScreenAdapter {
         }
     }
 
-    /** The window lost focus (notification shade, dialog): stop the game. */
+    /**
+     * The window lost focus (notification shade, dialog): stop the game,
+     * and do not move on from the level-clear card until it is back.
+     */
     public void focusLost() {
+        focused = false;
         if (simulation == null) {
             return;
         }
@@ -514,6 +540,11 @@ public final class GameScreen extends ScreenAdapter {
         }
         // Also stops a running resume countdown behind the shade.
         resumeLeft = 0f;
+    }
+
+    /** The window has the focus again; a paused game stays paused. */
+    public void focusGained() {
+        focused = true;
     }
 
     @Override
@@ -663,7 +694,7 @@ public final class GameScreen extends ScreenAdapter {
         public void onEnemyEaten(float x, float y, EnemyType type, int points) {
             effects.explode(x, y, Palette.enemy(type), 20, 6f, 0.35f);
             effects.popup(x, y, String.valueOf(points), Palette.ACCENT, 1.1f);
-            effects.shake(0.35f);
+            shake(0.35f);
             float pitch = 1f + 0.15f * Math.max(0, Integer.numberOfTrailingZeros(points / 250));
             game.sounds().play(SoundEffect.EAT_ENEMY, pitch, 1f);
             game.haptics().perform(HapticEffect.LIGHT);
@@ -687,7 +718,7 @@ public final class GameScreen extends ScreenAdapter {
         @Override
         public void onPlayerCaught(float x, float y) {
             hitStop = HIT_STOP_SECONDS;
-            effects.shake(0.9f);
+            shake(0.9f);
             effects.flash(Palette.enemy(EnemyType.BRUTE), 0.7f);
             game.sounds().play(SoundEffect.CAUGHT);
             game.haptics().perform(HapticEffect.HIT);

@@ -99,7 +99,7 @@ public class MazeFluxGame extends Game {
 
     /** @return whether the platform provides haptic feedback at all */
     public boolean supportsHaptics() {
-        return platformHaptics != Haptics.NO_OP;
+        return platformHaptics != Haptics.NO_OP && platformHaptics.available();
     }
 
     /** @return haptic feedback that respects the user's setting */
@@ -125,6 +125,13 @@ public class MazeFluxGame extends Game {
     public void focusLost() {
         if (getScreen() instanceof de.mazeflux.core.screens.GameScreen) {
             ((de.mazeflux.core.screens.GameScreen) getScreen()).focusLost();
+        }
+    }
+
+    /** The window has the focus again (shade closed, dialog gone). */
+    public void focusGained() {
+        if (getScreen() instanceof de.mazeflux.core.screens.GameScreen) {
+            ((de.mazeflux.core.screens.GameScreen) getScreen()).focusGained();
         }
     }
 

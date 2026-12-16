@@ -3,14 +3,15 @@ MazeFlux ist ein quelloffenes Labyrinth-Verfolgungsspiel für das Hochformat. Du
 Funktionen:
 
 * 10 Labyrinthe im Hochformat; danach geht es mit steigender Schwierigkeit weiter
-* 4 Jäger mit eigenem Charakter: einer stürmt direkt auf dich zu, einer schneidet dir den Weg ab, einer bildet mit einem zweiten eine Zange, einer streift umher und stürmt los, sobald er dich sieht
+* 4 Jäger mit eigenem Charakter, anfangs nur zwei, mit jedem Level einer mehr: einer stürmt direkt auf dich zu, einer schneidet dir den Weg ab, einer bildet mit einem zweiten eine Zange, einer streift umher und stürmt los, sobald er dich sieht
 * Energiekugeln machen die Jäger für kurze Zeit fressbar, mehrere in Folge bringen immer mehr Punkte
 * Flow: Wer ohne Pause frisst, vervielfacht seine Punkte und wird schneller
 * Bonus-Edelsteine und Zusatzleben
+* bebilderte Spielanleitung im Hauptmenü
 * Wischsteuerung, die schon während der Fingerbewegung reagiert; mehrere Kurven in einem Strich
 * Tunnel zwischen linkem und rechtem Rand in vielen Labyrinthen
 * lokale Highscore-Liste und dauerhafter Levelfortschritt
-* selbst erzeugte Grafik und Soundeffekte, Sound und Vibration abschaltbar
+* selbst erzeugte Grafik und Soundeffekte, Sound, Vibration und Bildschirmwackeln abschaltbar
 
 MazeFlux ist vollständig freie Software (GPL-3.0-or-later):
 

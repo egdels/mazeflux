@@ -15,7 +15,7 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
 * Neue Simulation (`GameSimulation`, `Player`, `Enemy`) mit festem
   Schritt von 1/120 s; der Zufall steckt als SplitMix64-Zustand in der
   Simulation, sodass `GameSimulation.copy()` exakt weiterspielt
-* Steuerung: Richtungswünsche gelten 0,5 s, abgebogen wird überall in
+* Steuerung: Richtungswünsche gelten 0,6 s, abgebogen wird überall in
   der Kreuzungskachel mit Kurvenschneiden, Umkehren sofort; Spieler
   läuft mit 5,0 Kacheln/s
 * Wischsteuerung (`SwipeTracker`, `SwipeInput`) reagiert schon während
@@ -32,9 +32,9 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   mit kurzem Innehalten nach jedem gefressenen Jäger
 * Flow: Punkte ohne Pause steigern alle 8 Punkte die Flow-Stufe (bis
   4), die die Punkte je Punkt vervielfacht und den Spieler etwas
-  schneller macht; 0,55 s ohne Punkt beenden den Flow
+  schneller macht; je 0,7 s ohne Punkt fällt der Flow um eine Stufe
 * Bonus-Edelstein nach 35 % und 75 % der Punkte; Zusatzleben alle
-  10 000 Punkte (höchstens 5 Leben)
+  20 000 Punkte (höchstens 5 Leben)
 * Ein Lauf geht ohne Unterbrechung von Level zu Level; nach dem
   zehnten Labyrinth wiederholen sich die Labyrinthe, die
   Schwierigkeit steigt weiter (inzwischen bis Level 16)

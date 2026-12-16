@@ -27,6 +27,8 @@ public final class UiFont {
 
     /** Largest scale (relative to {@link #BASE_SIZE}) used by any screen. */
     static final float MAX_SCALE = 2.5f;
+    /** Largest raster size for big screens, in pixels. */
+    static final float MAX_RASTER = 112f;
 
     private static BitmapFont shared;
     private static float sharedSize;
@@ -40,14 +42,16 @@ public final class UiFont {
      *         every use
      */
     public static BitmapFont shared() {
-        if (shared != null && generatedSize(UiScale.factor()) != sharedSize) {
-            // The display density changed (display size setting): raster
-            // the font again so text stays sharp. Callers fetch the font
-            // every frame, so nobody keeps the old one.
+        float wanted = rasterSize(UiScale.factor(),
+                UiScale.unit(Gdx.graphics.getWidth(), Gdx.graphics.getHeight()));
+        if (shared != null && wanted != sharedSize) {
+            // The density or the window size changed: raster the font
+            // again so text stays sharp. Callers fetch the font every
+            // frame, so nobody keeps the old one.
             disposeShared();
         }
         if (shared == null) {
-            sharedSize = generatedSize(UiScale.factor());
+            sharedSize = wanted;
             FreeTypeFontGenerator generator =
                     new FreeTypeFontGenerator(Gdx.files.internal(FONT_PATH));
             FreeTypeFontGenerator.FreeTypeFontParameter parameter =
@@ -78,6 +82,17 @@ public final class UiFont {
     /** @return the pixel size the font is rasterized at for the given UI scale */
     static float generatedSize(float uiScale) {
         return Math.round(BASE_SIZE * MAX_SCALE * Math.max(1f, uiScale));
+    }
+
+    /**
+     * @return the raster size for the given density and screen unit: big
+     *         enough for the large titles and counters (about 32 units)
+     *         to be drawn without upscaling, but capped to keep the glyph
+     *         atlas small
+     */
+    static float rasterSize(float density, float unit) {
+        float forTitles = Math.min(MAX_RASTER, 32f * unit);
+        return Math.max(generatedSize(density), Math.round(forTitles));
     }
 
     /** @return the BitmapFont scale that yields the requested size */

@@ -3,14 +3,15 @@ MazeFlux is an open-source maze chase game made for portrait screens. You steer 
 Features:
 
 * 10 portrait mazes; after that the game goes on with rising difficulty
-* 4 chasers with their own character: one charges straight at you, one cuts you off ahead, one teams up with another to close in from both sides, one roams around and rushes at you as soon as it spots you
+* 4 chasers with their own character, only two at first and one more with each level: one charges straight at you, one cuts you off ahead, one teams up with another to close in from both sides, one roams around and rushes at you as soon as it spots you
 * energy orbs make the chasers edible for a short time, eating several in a row pays more and more
 * flow: eat without pausing to multiply your points and run faster
 * bonus gems and extra lives
+* illustrated how-to-play guide in the main menu
 * swipe controls that react while your finger is still moving; steer through several turns in one stroke
 * tunnels between the left and right edge in many mazes
 * local highscore list and persistent level progress
-* self-made graphics and sound effects; sound and vibration can be switched off
+* self-made graphics and sound effects; sound, vibration and screen shake can be switched off
 
 MazeFlux is completely free software (GPL-3.0-or-later):
 

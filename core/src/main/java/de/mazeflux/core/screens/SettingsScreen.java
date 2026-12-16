@@ -6,15 +6,15 @@ import java.util.List;
 import de.mazeflux.core.MazeFluxGame;
 
 /**
- * Settings: sound effects and vibration as switches, and the game's
- * instructions. The choices are persisted locally and take effect
+ * Settings: sound effects, vibration and screen shake as switches. The
+ * choices are persisted locally and take effect
  * immediately.
  */
 public final class SettingsScreen extends TextMenuScreen {
 
     static final String SOUND = "Soundeffekte";
     static final String HAPTICS = "Vibration";
-    static final String HELP = "Spielanleitung";
+    static final String SHAKE = "Bildschirm wackeln";
 
     private final List<String> items = new ArrayList<>();
 
@@ -25,7 +25,7 @@ public final class SettingsScreen extends TextMenuScreen {
         if (game.supportsHaptics()) {
             items.add(HAPTICS);
         }
-        items.add(HELP);
+        items.add(SHAKE);
     }
 
     @Override
@@ -52,7 +52,7 @@ public final class SettingsScreen extends TextMenuScreen {
         if (HAPTICS.equals(item)) {
             return game.settings().hapticsEnabled();
         }
-        return null;
+        return game.settings().shakeEnabled();
     }
 
     @Override
@@ -63,7 +63,7 @@ public final class SettingsScreen extends TextMenuScreen {
         } else if (HAPTICS.equals(item)) {
             game.settings().toggleHaptics();
         } else {
-            game.setScreen(new HelpScreen(game));
+            game.settings().toggleShake();
         }
     }
 
