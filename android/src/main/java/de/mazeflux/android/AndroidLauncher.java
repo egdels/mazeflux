@@ -23,7 +23,8 @@ public class AndroidLauncher extends AndroidApplication {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (getIntent().getBooleanExtra(EXTRA_UNLOCK_ALL_LEVELS, false)) {
+        // Only debug builds honour the test switch.
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra(EXTRA_UNLOCK_ALL_LEVELS, false)) {
             // Must be set before the MazeFluxGame class is loaded, as
             // the test switch is read in a static initializer.
             System.setProperty("mazeflux.unlockAllLevels", "true");
@@ -36,6 +37,19 @@ public class AndroidLauncher extends AndroidApplication {
         configuration.renderUnderCutout = true;
         configuration.useAccelerometer = false;
         configuration.useCompass = false;
-        initialize(new MazeFluxGame(new AndroidHaptics(this)), configuration);
+        game = new MazeFluxGame(new AndroidHaptics(this));
+        initialize(game, configuration);
+    }
+
+    private MazeFluxGame game;
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && game != null) {
+            // Notification shade or a system dialog: stop the chase. The
+            // render thread owns the game, so hand the call over.
+            postRunnable(game::focusLost);
+        }
     }
 }

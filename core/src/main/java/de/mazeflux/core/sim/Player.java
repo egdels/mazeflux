@@ -13,18 +13,26 @@ import de.mazeflux.core.level.TileType;
  * The controls are built to forgive imprecise touches:
  * <ul>
  * <li>A wish is kept for {@link #WISH_SECONDS}, so a swipe made well
- * before a junction still turns there.</li>
+ * before a junction still turns there. It is meant for the next
+ * junction only: once the figure passes the center of a junction where
+ * the wish could not be taken, the wish is dropped, so a stale swipe
+ * never turns two junctions later.</li>
  * <li>A turn is taken anywhere within the tile of the junction, before
  * or after its center. The figure then cuts the corner: it moves in the
  * new direction and slides back onto the corridor's center line at the
  * same time, which makes turning feel quick rather than sticky.</li>
+ * <li>A late swipe up to {@link #LATE_TURN_TILES} past a junction's
+ * center still turns there: the figure snaps back onto the junction's
+ * line at twice its speed while it already runs in the new direction.</li>
  * <li>Reversing is always immediate.</li>
  * </ul>
  */
 public final class Player {
 
     /** A direction wish that could not be applied expires after this time. */
-    public static final float WISH_SECONDS = 0.5f;
+    public static final float WISH_SECONDS = 0.6f;
+    /** How far past a junction's center a late swipe still turns there, in tiles. */
+    public static final float LATE_TURN_TILES = 0.7f;
 
     private float x;
     private float y;
@@ -37,6 +45,14 @@ public final class Player {
     private float wishAge;
     /** The teleport tile the player arrived on, so it does not jump straight back. */
     private GridPosition arrivedOn;
+    /** Center line across the direction of travel the figure slides onto after a turn, NaN if none. */
+    private float lane = Float.NaN;
+    /** Whether the slide onto {@link #lane} belongs to a late turn and runs at double speed. */
+    private boolean lateTurn;
+    /** The last tile center passed in the current direction, null if none. */
+    private GridPosition lastCenter;
+    /** Distance travelled since {@link #lastCenter}, in tiles. */
+    private float sinceCenter;
 
     Player(GridPosition start) {
         reset(start);
@@ -56,6 +72,10 @@ public final class Player {
         copy.wish = wish;
         copy.wishAge = wishAge;
         copy.arrivedOn = arrivedOn;
+        copy.lane = lane;
+        copy.lateTurn = lateTurn;
+        copy.lastCenter = lastCenter;
+        copy.sinceCenter = sinceCenter;
         return copy;
     }
 
@@ -69,6 +89,20 @@ public final class Player {
         wish = null;
         wishAge = 0f;
         arrivedOn = null;
+        clearTurnState();
+    }
+
+    private void clearTurnState() {
+        lane = Float.NaN;
+        lateTurn = false;
+        lastCenter = null;
+        sinceCenter = 0f;
+    }
+
+    /** Keeps the figure where it is for rendering, in steps in which it does not move. */
+    void hold() {
+        previousX = x;
+        previousY = y;
     }
 
     public float x() {
@@ -137,16 +171,24 @@ public final class Player {
             return;
         }
         float distance = speed * dt;
-        int tileX = Math.round(x);
-        int tileY = Math.round(y);
+        boolean horizontal = direction.isHorizontal();
+        float cross = horizontal ? y : x;
+        float crossTarget = Float.isNaN(lane) ? Math.round(cross) : lane;
         // Slide back onto the center line of the corridor (cornering).
-        if (direction.isHorizontal()) {
-            y = approach(y, tileY, distance);
-        } else {
-            x = approach(x, tileX, distance);
+        cross = approach(cross, crossTarget, lateTurn ? 2f * distance : distance);
+        if (cross == crossTarget) {
+            lane = Float.NaN;
+            lateTurn = false;
         }
-        float along = direction.isHorizontal() ? x : y;
-        int center = direction.isHorizontal() ? tileX : tileY;
+        if (horizontal) {
+            y = cross;
+        } else {
+            x = cross;
+        }
+        int tileX = horizontal ? Math.round(x) : Math.round(crossTarget);
+        int tileY = horizontal ? Math.round(crossTarget) : Math.round(y);
+        float along = horizontal ? x : y;
+        int center = horizontal ? tileX : tileY;
         int sign = direction.dx() + direction.dy();
         boolean centerAhead = sign * (center - along) >= 0f;
         boolean blockedAhead = !map.isWalkable(tileX + direction.dx(), tileY + direction.dy());
@@ -160,12 +202,47 @@ public final class Player {
         if (Math.abs(next - along) > 1e-5f) {
             moving = true;
         }
-        if (direction.isHorizontal()) {
+        if (horizontal) {
             x = next;
         } else {
             y = next;
         }
+        trackCenters(map, along, next, sign, tileX, tileY);
         teleportIfArrived(map, teleports, sign, center);
+    }
+
+    /** Remembers the tile centers passed, for late turns, and drops wishes meant for them. */
+    private void trackCenters(TileMap map, float before, float after, int sign, int tileX,
+                              int tileY) {
+        if (lastCenter != null) {
+            sinceCenter += Math.abs(after - before);
+        }
+        int crossed = sign > 0 ? (int) Math.floor(after) : (int) Math.ceil(after);
+        if (sign * (crossed - before) <= 0f || sign * (after - crossed) < 0f) {
+            return;
+        }
+        boolean horizontal = direction.isHorizontal();
+        GridPosition centerTile = horizontal ? new GridPosition(crossed, tileY)
+                : new GridPosition(tileX, crossed);
+        lastCenter = centerTile;
+        sinceCenter = Math.abs(after - crossed);
+        if (wish != null && !isOpen(map, centerTile, wish) && hasSideExit(map, centerTile)) {
+            // The wish was meant for this junction and could not be taken here.
+            wish = null;
+        }
+    }
+
+    private boolean hasSideExit(TileMap map, GridPosition tile) {
+        for (Direction side : Direction.values()) {
+            if (side.isHorizontal() != direction.isHorizontal() && isOpen(map, tile, side)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOpen(TileMap map, GridPosition tile, Direction towards) {
+        return map.isWalkable(tile.x() + towards.dx(), tile.y() + towards.dy());
     }
 
     private void applyWish(TileMap map) {
@@ -179,14 +256,42 @@ public final class Player {
         if (direction != null && wish == direction.opposite()) {
             direction = wish;
             wish = null;
+            lastCenter = null;
             return;
         }
-        int tileX = Math.round(x);
-        int tileY = Math.round(y);
-        if (map.isWalkable(tileX + wish.dx(), tileY + wish.dy())) {
-            direction = wish;
-            wish = null;
+        if (direction == null) {
+            GridPosition tile = tile();
+            if (isOpen(map, tile, wish)) {
+                turn(tile, false);
+            }
+            return;
         }
+        boolean horizontal = direction.isHorizontal();
+        float along = horizontal ? x : y;
+        int crossTile = Math.round(Float.isNaN(lane) ? (horizontal ? y : x) : lane);
+        int alongTile = Math.round(along);
+        GridPosition here = horizontal ? new GridPosition(alongTile, crossTile)
+                : new GridPosition(crossTile, alongTile);
+        float hereOffset = Math.abs(along - alongTile);
+        boolean hereOpen = isOpen(map, here, wish);
+        boolean lateOpen = lastCenter != null && sinceCenter <= LATE_TURN_TILES
+                && !lastCenter.equals(here) && isOpen(map, lastCenter, wish);
+        if (hereOpen && (!lateOpen || hereOffset <= sinceCenter)) {
+            turn(here, false);
+        } else if (lateOpen) {
+            turn(lastCenter, true);
+        }
+    }
+
+    /** Turns into the wished direction at the given tile, sliding onto its center line. */
+    private void turn(GridPosition at, boolean late) {
+        boolean wasHorizontal = direction == null || direction.isHorizontal();
+        direction = wish;
+        wish = null;
+        lane = direction.isHorizontal() ? at.y() : at.x();
+        lateTurn = late && wasHorizontal != direction.isHorizontal();
+        lastCenter = null;
+        sinceCenter = 0f;
     }
 
     private void teleportIfArrived(TileMap map, Map<GridPosition, GridPosition> teleports,
@@ -211,6 +316,7 @@ public final class Player {
         previousX = x;
         previousY = y;
         arrivedOn = target;
+        clearTurnState();
     }
 
     private static float approach(float value, float target, float maxStep) {

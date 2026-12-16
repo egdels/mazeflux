@@ -253,12 +253,13 @@ def make(seed, ratio, tunnel, enemies):
         # Fall back to the nearest open tile on the centre column below the pen.
         player = min((t for t in tiles if t[1] > CY + 2),
                      key=lambda t: abs(t[0] - CX) * 3 + abs(t[1] - (CY + 6)))
-    corners = [(1, 1), (W - 2, 1), (1, H - 2), (W - 2, H - 2)]
+    # Orbs sit on the inner rings, a third of the way in, not in the corners.
+    spots = [(3, 6), (W - 4, 6), (3, H - 5), (W - 4, H - 5)]
     orbs = []
-    for cx, cy in corners:
-        best = min((t for t in tiles if t not in PEN_ALL and t != player),
-                   key=lambda t: abs(t[0] - cx) + abs(t[1] - cy) * 1.0
-                   + (0 if t[1] in (3, H - 4) else 0.5))
+    for cx, cy in spots:
+        best = min((t for t in tiles if t not in PEN_ALL and t != player
+                    and abs(t[1] - CY) > 2),
+                   key=lambda t: abs(t[0] - cx) * 1.2 + abs(t[1] - cy))
         orbs.append(best)
     return render(tiles, tunnel, enemies, player, orbs), (stats(tiles), bridges(tiles, tunnel))
 

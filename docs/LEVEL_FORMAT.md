@@ -51,6 +51,15 @@ Tor; Gegner, die dort starten, werden nacheinander freigelassen, ein
 Gegnerstart außerhalb (z. B. direkt über dem Tor) ist sofort aktiv.
 Ein Level ohne Tor ist erlaubt, hat dann aber keinen Zwinger.
 
+Die Ziffern legen nur Startplätze und ihre Reihenfolge fest, nicht
+den Jägertyp. Welcher Jäger an Startplatz *n* steht, entscheidet die
+Simulation je Level (`DifficultySettings.roster`, siehe
+`docs/GAMEPLAY_RULES.md`): normalerweise der *n*-te Typ, in Level 1
+`BRUTE` und `DRIFTER`. Ab Level 11 spielen immer vier Jäger; hat das
+Labyrinth weniger Startplätze, kommen die übrigen auf freie Kacheln
+des Zwingers (bevorzugt zwei Kacheln rechts der Mitte, dann die Mitte,
+dann links davon).
+
 ## Validator
 
 Der Test `de.mazeflux.core.level.AssetLevelValidationTest` prüft bei

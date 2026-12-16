@@ -43,7 +43,7 @@ public final class LicenseScreen extends TextMenuScreen {
 
     @Override
     protected List<String> items() {
-        return Collections.singletonList("Zurück");
+        return Collections.emptyList();
     }
 
     @Override

@@ -121,6 +121,38 @@ public final class Brush {
         batch.draw(region, x, y, width, height);
     }
 
+    /** Adds a texture region as light (e.g. to make the maze flash). */
+    public void glowRegion(TextureRegion region, float x, float y, float width, float height,
+                           Color color, float alpha) {
+        glowing();
+        batch.setColor(color.r * alpha, color.g * alpha, color.b * alpha, 0f);
+        batch.draw(region, x, y, width, height);
+    }
+
+    /** Centered text with a dark outline, readable on any background. */
+    public void outlinedText(BitmapFont font, String text, float x, float y, float capPixels,
+                             Color color, float alpha) {
+        float o = Math.max(1.5f, capPixels * 0.1f);
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4;
+            text(font, text, x + (float) Math.cos(angle) * o, y + (float) Math.sin(angle) * o,
+                    capPixels, Palette.BACKGROUND, alpha, 0);
+        }
+        text(font, text, x, y, capPixels, color, alpha, 0);
+    }
+
+    /** Text drawn a few times with small offsets, so it looks bold. */
+    public float boldText(BitmapFont font, String text, float x, float y, float capPixels,
+                          Color color, float alpha) {
+        float o = Math.max(1f, capPixels * 0.035f);
+        for (int i = 0; i < 4; i++) {
+            double angle = i * Math.PI / 2 + Math.PI / 4;
+            text(font, text, x + (float) Math.cos(angle) * o, y + (float) Math.sin(angle) * o,
+                    capPixels, color, alpha, 0);
+        }
+        return text(font, text, x, y, capPixels, color, alpha, 0);
+    }
+
     private void put(TextureRegion region, float x, float y, float width, float height,
                      float rotation, Color color, float alpha) {
         if (alpha <= 0f || width <= 0f || height <= 0f) {
@@ -140,6 +172,9 @@ public final class Brush {
      */
     public float text(BitmapFont font, String text, float x, float y, float capPixels,
                       Color color, float alpha, int align) {
+        if (capPixels <= 0f || text.isEmpty()) {
+            return 0f;
+        }
         if (!straight) {
             straight = true;
             additive = false;
@@ -162,6 +197,9 @@ public final class Brush {
 
     /** @return the width the text would have at the given cap height */
     public float measure(BitmapFont font, String text, float capPixels) {
+        if (capPixels <= 0f) {
+            return 0f;
+        }
         UiFont.scaleToPixels(font, capPixels);
         layout.setText(font, text);
         return layout.width;

@@ -35,7 +35,6 @@ public final class SettingsScreen extends TextMenuScreen {
         if (game.supportsHaptics()) {
             items.add(hapticsLabel(game.settings().hapticsEnabled()));
         }
-        items.add("Zurück");
         return items;
     }
 
@@ -55,8 +54,6 @@ public final class SettingsScreen extends TextMenuScreen {
             game.settings().toggleSound();
         } else if (index == 1 && game.supportsHaptics()) {
             game.settings().toggleHaptics();
-        } else {
-            onBack();
         }
     }
 

@@ -200,6 +200,10 @@ public final class Painter {
         return (x, y) -> Math.min(a.distance(x, y), b.distance(x, y));
     }
 
+    public static Shape intersect(Shape a, Shape b) {
+        return (x, y) -> Math.max(a.distance(x, y), b.distance(x, y));
+    }
+
     public static Shape subtract(Shape a, Shape b) {
         return (x, y) -> Math.max(a.distance(x, y), -b.distance(x, y));
     }

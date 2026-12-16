@@ -70,6 +70,10 @@ public final class TrialLauncher {
 
         static Options parse(String[] args) {
             Options o = new Options();
+            if (args.length % 2 != 0) {
+                throw new IllegalArgumentException(
+                        "every option needs a value: " + args[args.length - 1]);
+            }
             for (int i = 0; i < args.length - 1; i += 2) {
                 String value = args[i + 1];
                 switch (args[i]) {
@@ -181,12 +185,15 @@ public final class TrialLauncher {
                 }
                 tapIndex++;
             }
+            // A tap may have switched screens: render the current one.
+            screen = getScreen();
             if (screen != null) {
                 screen.render(FRAME);
             }
             time += FRAME;
             if (shotIndex < options.shots.size() && time >= options.shots.get(shotIndex)) {
-                save(String.format("shot_%02d_%05.1fs.png", shotIndex, time));
+                save(String.format(java.util.Locale.ROOT, "shot_%02d_%05.1fs.png", shotIndex,
+                        time));
                 shotIndex++;
                 if (shotIndex >= options.shots.size()) {
                     Gdx.app.exit();

@@ -30,6 +30,11 @@ class GameScreenRulesTest {
     }
 
     @Test
+    void backDoesNothingWhileTheLevelClearCardIsShown() {
+        assertEquals(GameScreen.BackAction.IGNORE, GameScreen.backAction(GameState.LEVEL_CLEAR));
+    }
+
+    @Test
     void gameOverIgnoresTapsForAShortMoment() {
         assertFalse(GameScreen.acceptsContinue(GameState.GAME_OVER, 0.1f));
         assertTrue(GameScreen.acceptsContinue(GameState.GAME_OVER,

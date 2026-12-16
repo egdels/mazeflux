@@ -69,10 +69,13 @@ public class MazeFluxGame extends Game {
 
     @Override
     public void create() {
+        // A fresh GL context: never reuse a font from an earlier one.
+        UiFont.forgetShared();
         KeyValueStore store = new PreferencesKeyValueStore(
                 Gdx.app.getPreferences(PREFERENCES_NAME));
         settings = new GameSettings(store);
         highscores = new HighscoreRepository(store);
+        highscores.restorePending();
         progress = new ProgressRepository(store, LEVEL_COUNT, UNLOCK_ALL_LEVELS);
         soundPlayer = new GdxSoundPlayer(settings);
         // The Android back key is handled by the screens instead of
@@ -109,6 +112,13 @@ public class MazeFluxGame extends Game {
     }
 
     /** @return the local highscore list */
+    /** The window lost focus (e.g. the notification shade): pause a running game. */
+    public void focusLost() {
+        if (getScreen() instanceof de.mazeflux.core.screens.GameScreen) {
+            ((de.mazeflux.core.screens.GameScreen) getScreen()).focusLost();
+        }
+    }
+
     public HighscoreRepository highscores() {
         return highscores;
     }

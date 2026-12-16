@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -69,10 +71,65 @@ class InputMappingTest {
     void oneStrokeCanSteerThroughSeveralTurns() {
         SwipeTracker tracker = new SwipeTracker(1f);
         tracker.touchDown(0f, 0f);
-        assertEquals(Direction.UP, tracker.touchDragged(0f, -20f));
-        assertEquals(Direction.LEFT, tracker.touchDragged(-20f, -21f));
-        assertEquals(Direction.DOWN, tracker.touchDragged(-21f, 0f));
-        assertFalse(tracker.touchUp(-21f, 0f));
+        assertEquals(Direction.UP, tracker.touchDragged(0f, -20f, 0.05f));
+        // An L-shaped stroke: the second leg turns once it is clear.
+        assertNull(tracker.touchDragged(-15f, -21f, 0.10f));
+        assertEquals(Direction.LEFT, tracker.touchDragged(-30f, -22f, 0.15f));
+        assertEquals(Direction.DOWN, tracker.touchDragged(-31f, 4f, 0.25f));
+        assertFalse(tracker.touchUp(-31f, 4f));
+    }
+
+    @Test
+    void aCurvedThumbStrokeKeepsItsDirection() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(0f, 0f);
+        List<Direction> reported = new ArrayList<>();
+        // 60 dp up, drifting 36 dp to the left along a widening arc.
+        for (int i = 1; i <= 20; i++) {
+            float s = i / 20f;
+            Direction direction = tracker.touchDragged(-36f * s * s, -60f * s, 0.01f * i);
+            if (direction != null) {
+                reported.add(direction);
+            }
+        }
+        assertFalse(reported.isEmpty());
+        for (Direction direction : reported) {
+            assertEquals(Direction.UP, direction);
+        }
+    }
+
+    @Test
+    void aFingerBouncingBackAfterAFlickDoesNotReverse() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(0f, 0f);
+        assertEquals(Direction.RIGHT, tracker.touchDragged(30f, 0f, 0.05f));
+        assertNull(tracker.touchDragged(0f, 0f, 0.10f));
+        assertNull(tracker.touchDragged(-10f, 0f, 0.12f));
+    }
+
+    @Test
+    void aDeliberateReverseInTheSameStrokeIsReported() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(0f, 0f);
+        assertEquals(Direction.RIGHT, tracker.touchDragged(30f, 0f, 0.05f));
+        assertEquals(Direction.LEFT,
+                tracker.touchDragged(0f, 0f, 0.05f + SwipeTracker.REVERSE_LOCK_SECONDS + 0.05f));
+    }
+
+    @Test
+    void theFingerThatTouchedLastSteers() {
+        List<Direction> reported = new ArrayList<>();
+        SwipeInput input = new SwipeInput(reported::add, null);
+        input.touchDown(100, 100, 0, 0);
+        input.touchDown(400, 400, 1, 0);
+        input.touchDragged(400, 440, 1);
+        // The first finger is still down but no longer steers.
+        input.touchDragged(160, 100, 0);
+        assertEquals(List.of(Direction.DOWN), reported);
+        input.touchUp(400, 440, 1, 0);
+        input.touchDown(100, 100, 0, 0);
+        input.touchDragged(100, 40, 0);
+        assertEquals(List.of(Direction.DOWN, Direction.UP), reported);
     }
 
     @Test

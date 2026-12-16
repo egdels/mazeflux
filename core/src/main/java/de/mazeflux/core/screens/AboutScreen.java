@@ -34,22 +34,12 @@ public final class AboutScreen extends TextMenuScreen {
 
     @Override
     protected List<String> items() {
-        return Arrays.asList("Highscores", "Lizenzen", "Zurück");
+        return Arrays.asList("Lizenzen");
     }
 
     @Override
     protected void onItem(int index) {
-        switch (index) {
-            case 0:
-                game.setScreen(new HighscoreScreen(game));
-                break;
-            case 1:
-                game.setScreen(new LicenseScreen(game));
-                break;
-            default:
-                onBack();
-                break;
-        }
+        game.setScreen(new LicenseScreen(game));
     }
 
     @Override

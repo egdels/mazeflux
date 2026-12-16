@@ -14,6 +14,16 @@ android {
         versionName project.version.toString()
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    // F-Droid: no Google-encrypted dependency metadata in the packages.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

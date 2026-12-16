@@ -49,7 +49,7 @@ public final class UiFont {
             parameter.size = Math.round(sharedSize);
             // Latin-1 plus the letters of the font author's name shown
             // on the license screen.
-            parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + "Łł";
+            parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + "Łł–…";
             parameter.genMipMaps = true;
             parameter.minFilter = Texture.TextureFilter.MipMapLinearLinear;
             parameter.magFilter = Texture.TextureFilter.Linear;
@@ -87,8 +87,21 @@ public final class UiFont {
         }
     }
 
+    /**
+     * Forgets the shared font without disposing it. Called when the
+     * application starts in a new GL context (Android recreates the
+     * activity in the same process): the old font's textures belong to
+     * the dead context and must not be used or freed.
+     */
+    public static void forgetShared() {
+        shared = null;
+    }
+
     /** Scales the font so its cap height is about the given number of pixels. */
     public static void scaleToPixels(BitmapFont font, float pixels) {
+        if (pixels <= 0f) {
+            return;
+        }
         font.getData().setScale(1f);
         float capHeight = font.getCapHeight();
         font.getData().setScale(capHeight > 0f ? pixels / capHeight : 1f);

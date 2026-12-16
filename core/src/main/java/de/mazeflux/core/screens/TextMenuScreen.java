@@ -1,5 +1,6 @@
 package de.mazeflux.core.screens;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -9,67 +10,55 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import de.mazeflux.core.MazeFluxGame;
 import de.mazeflux.core.audio.SoundEffect;
-import de.mazeflux.core.sim.EnemyType;
 import de.mazeflux.core.render.Art;
 import de.mazeflux.core.render.Brush;
+import de.mazeflux.core.render.Figures;
 import de.mazeflux.core.render.Palette;
+import de.mazeflux.core.render.SafeInsets;
 import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.render.UiScale;
 
 /**
- * Base class for all text-based menu screens. Renders a
- * title, optional body lines and a list of selectable items. Items
- * can be chosen by touch, or with the keyboard (arrow keys/WASD plus
- * Enter or Space) on desktop; Escape and the Android back key trigger
- * {@link #onBack()}. Layout math is kept in static helpers so it can
- * be unit-tested headlessly.
+ * Base class of the menu screens: a header with a back arrow and the
+ * title, optional body text, optional custom content and a column of
+ * buttons (or a grid of tiles). Items are chosen by touch (on release,
+ * inside the button), or with the keyboard on desktop (arrow keys and
+ * Enter); Escape and the Android back key trigger {@link #onBack()}.
+ * The layout math lives in {@link MenuLayout} so it can be unit-tested.
  */
 public abstract class TextMenuScreen extends ScreenAdapter {
 
-    /** Vertical center of the first menu item, relative to the height. */
-    static final float FIRST_ITEM_Y = 0.55f;
-    /** Preferred height of one menu row, relative to the screen height. */
-    static final float ROW_HEIGHT = 0.085f;
-    /** Lowest allowed item center, relative to the screen height. */
-    static final float LAST_ITEM_Y = 0.05f;
-    /** Top of the title, relative to the screen height. */
-    static final float TITLE_TOP = 0.88f;
-    /** Preferred top of the first body text line, relative to the screen height. */
-    static final float BODY_TOP = 0.79f;
-    /** Gap between the body text and the first item, relative to the screen height. */
-    static final float BODY_GAP = 0.04f;
-    /** Line spacing of body text and minimum item spacing, as a multiple of the line height. */
-    static final float LINE_SPACING = 1.15f;
-    /** Body and item text never shrink below this fraction of their preferred size. */
-    static final float MIN_TEXT_FACTOR = 0.45f;
-
-    private static final Color TITLE_COLOR = Palette.rgb(0x9FB4FF);
+    /** Index used for the back arrow in hit tests. */
+    static final int BACK = -2;
 
     protected final MazeFluxGame game;
 
-    private SpriteBatch batch;
-    private Brush brush;
-    private float time;
-    private int pressed = -1;
+    protected SpriteBatch batch;
+    protected Brush brush;
+    protected Figures figures;
+    protected BitmapFont font;
+    protected float time;
+
     private final Color scratch = new Color();
-    private BitmapFont font;
-    private GlyphLayout layout;
-    private float uiScale;
-    private int selected;
-    /** Layout of the last rendered frame, also used for touch hit tests. */
+    private int pressed = -1;
+    private int pressedPointer = -1;
+    /** Keyboard focus, -1 until a key is used. */
+    private int focus = -1;
+    /** Layout and items of the last rendered frame, also used for hit tests. */
     private MenuLayout menuLayout;
+    private List<String> frameItems = Collections.emptyList();
 
     protected TextMenuScreen(MazeFluxGame game) {
         this.game = game;
     }
 
-    /** @return the screen title, drawn at the top */
+    /** @return the screen title; empty for none */
     protected abstract String title();
 
     /** @return static text lines between title and items (may be empty) */
@@ -77,86 +66,167 @@ public abstract class TextMenuScreen extends ScreenAdapter {
         return Collections.emptyList();
     }
 
-    /** @return the selectable menu items, top to bottom */
+    /** @return the selectable items, top to bottom (or row by row in a grid) */
     protected abstract List<String> items();
 
     /** Invoked when the item with the given index is chosen. */
     protected abstract void onItem(int index);
 
-    /** Invoked on Escape or the Android back key. */
+    /** Invoked on the back arrow, Escape or the Android back key. */
     protected abstract void onBack();
 
-    /** @return whether the characters run across the screen below the title */
-    protected boolean showParade() {
+    /** @return whether this is the start screen (no back arrow) */
+    protected boolean isRoot() {
         return false;
+    }
+
+    /** @return the item drawn as the main action, in gold, or -1 */
+    protected int primaryItem() {
+        return -1;
+    }
+
+    /** @return whether the item can be chosen */
+    protected boolean isEnabled(int index) {
+        return true;
+    }
+
+    /** @return number of grid columns for the items; 1 means a button column */
+    protected int gridColumns(float width, float unit) {
+        return 1;
+    }
+
+    /** Draws extra decoration inside a grid tile (above its label). */
+    protected void drawTile(int index, float cx, float cy, float width, float height,
+                            float unit) {
+    }
+
+    /** @return height in pixels of custom content below the body text */
+    protected float contentHeight(float width, float unit) {
+        return 0f;
+    }
+
+    /** Draws the custom content into the box with the given top edge (y up). */
+    protected void drawContent(float centerX, float top, float width, float height, float unit) {
     }
 
     @Override
     public void show() {
         batch = new SpriteBatch();
         brush = new Brush(batch, game.art());
+        figures = new Figures(brush);
         font = UiFont.shared();
-        layout = new GlyphLayout();
-        uiScale = UiScale.factor();
-        selected = 0;
         Gdx.input.setInputProcessor(new MenuInput());
     }
 
     @Override
     public void render(float delta) {
-        time += delta;
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
+        if (width <= 0f || height <= 0f) {
+            return;
+        }
+        time += delta;
+        float unit = UiScale.unit(width, height);
+        SafeInsets insets = SafeInsets.current();
+        frameItems = items();
+        List<String> body = bodyLines();
+        float content = contentHeight(width, unit);
+        int columns = Math.max(1, gridColumns(width, unit));
+        menuLayout = MenuLayout.compute(width, height, unit, insets.top, insets.bottom,
+                !title().isEmpty(), body.size(), content, frameItems.size(), columns);
+        // The layout may have shrunk everything to fit a short screen.
+        content *= menuLayout.unit / unit;
+        unit = menuLayout.unit;
+
         ScreenUtils.clear(Palette.BACKGROUND);
         batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
         batch.begin();
         brush.begin();
         drawBackground(width, height);
-        float unit = uiScale;
-        float titleSize = Math.min(width / 9f, 34f * unit);
-        float titleY = height * TITLE_TOP - titleSize / 2f;
-        brush.glow(Art.Sprite.GLOW, width / 2f, titleY, width * 1.1f, titleSize * 5f, 0f,
-                Palette.wall(1), 0.35f);
-        brush.text(font, title(), width / 2f, titleY, titleSize, TITLE_COLOR, 1f, 0);
-        if (showParade()) {
-            drawParade(width, titleY - titleSize * 2.6f, titleSize * 1.3f);
+        if (!title().isEmpty()) {
+            drawHeader(width, unit);
         }
-        List<String> body = bodyLines();
-        List<String> items = items();
-        UiFont.setScale(font, 1f);
-        menuLayout = MenuLayout.compute(height, body.size(), items.size(), uiScale,
-                font.getLineHeight());
-        float bodyCap = 8.5f * menuLayout.bodyScale;
-        float bodyY = menuLayout.bodyTop;
+        float bodySize = menuLayout.bodySize;
+        float y = menuLayout.bodyTop - bodySize;
         for (String line : body) {
-            brush.text(font, line, width / 2f, bodyY - bodyCap, bodyCap, Palette.TEXT_DIM, 1f, 0);
-            bodyY -= menuLayout.bodyLineStep;
+            brush.text(font, line, width / 2f, y, bodySize, Palette.TEXT_DIM, 1f, 0);
+            y -= menuLayout.bodyStep;
         }
-        float itemCap = 8.5f * menuLayout.itemScale;
-        float rowHeight = height * menuLayout.rowHeight;
-        for (int i = 0; i < items.size(); i++) {
-            float y = menuLayout.itemCenterY(height, i);
-            boolean active = i == selected;
-            float textWidth = brush.measure(font, items.get(i), itemCap);
-            float buttonWidth = Math.min(width * 0.86f, Math.max(width * 0.6f,
-                    textWidth + itemCap * 4f));
-            float buttonHeight = Math.min(rowHeight * 0.78f, itemCap * 3.2f);
-            float press = i == pressed ? 0.96f : 1f;
-            Color edge = active ? Palette.ACCENT : Palette.wall(1);
-            if (active) {
-                brush.glow(Art.Sprite.GLOW, width / 2f, y, buttonWidth * 1.3f,
-                        buttonHeight * 2.4f, 0f, edge, 0.25f + 0.08f * (float) Math.sin(time * 4f));
-            }
-            scratch.set(Palette.BACKGROUND).lerp(edge, active ? 1f : 0.55f);
-            brush.pill(width / 2f, y, buttonWidth * press, buttonHeight * press, scratch, 1f);
-            float inset = Math.max(2f, 1.5f * unit);
-            scratch.set(Palette.BACKGROUND).lerp(edge, 0.12f);
-            brush.pill(width / 2f, y, buttonWidth * press - 2f * inset,
-                    buttonHeight * press - 2f * inset, scratch, 1f);
-            brush.text(font, items.get(i), width / 2f, y, itemCap,
-                    active ? Palette.ACCENT : Palette.TEXT, 1f, 0);
+        if (content > 0f) {
+            drawContent(width / 2f, menuLayout.contentTop, width, content, unit);
+        }
+        for (int i = 0; i < frameItems.size(); i++) {
+            drawItem(i, menuLayout.item(i), unit);
         }
         batch.end();
+    }
+
+    private void drawHeader(float width, float unit) {
+        Rectangle back = menuLayout.back;
+        if (!isRoot()) {
+            boolean down = pressed == BACK;
+            float r = back.width / 2f * (down ? 0.92f : 1f);
+            float cx = back.x + back.width / 2f;
+            float cy = back.y + back.height / 2f;
+            scratch.set(Palette.BACKGROUND).lerp(Palette.wall(1), 0.35f);
+            brush.draw(Art.Sprite.DISC, cx, cy, r * 2f / Art.shapeFraction(), scratch, 1f);
+            // An arrow pointing left: two bars meeting at the tip, and a shaft.
+            float s = r * 0.5f;
+            float tip = cx - 0.8f * s;
+            brush.draw(Art.Sprite.BROW, tip + 0.4f * s, cy + 0.4f * s, s * 1.4f, s * 1.5f, 45f,
+                    Palette.TEXT, 1f);
+            brush.draw(Art.Sprite.BROW, tip + 0.4f * s, cy - 0.4f * s, s * 1.4f, s * 1.5f, -45f,
+                    Palette.TEXT, 1f);
+            brush.draw(Art.Sprite.BROW, cx + 0.05f * s, cy, s * 2f, s * 1.5f, 0f,
+                    Palette.TEXT, 1f);
+        }
+        float size = menuLayout.titleSize;
+        float max = width - 2f * (back.x + back.width + 8f * unit);
+        float measured = brush.measure(font, title(), size);
+        if (measured > max) {
+            size *= max / measured;
+        }
+        float ty = menuLayout.titleY;
+        brush.glow(Art.Sprite.GLOW, width / 2f, ty, Math.min(width, measured * 1.6f), size * 4f,
+                0f, Palette.wall(1), 0.3f);
+        brush.boldText(font, title(), width / 2f, ty, size, Palette.TEXT, 1f);
+    }
+
+    private void drawItem(int index, Rectangle box, float unit) {
+        boolean enabled = isEnabled(index);
+        boolean primary = index == primaryItem();
+        boolean down = index == pressed && enabled;
+        float press = down ? 0.95f : 1f;
+        float cx = box.x + box.width / 2f;
+        float cy = box.y + box.height / 2f;
+        float w = box.width * press;
+        float h = box.height * press;
+        Color edge = primary ? Palette.ACCENT : Palette.wall(1);
+        boolean grid = menuLayout.columns > 1;
+        if (primary) {
+            brush.glow(Art.Sprite.GLOW, cx, cy, w * 1.3f, h * 2.4f, 0f, edge,
+                    0.22f + 0.08f * (float) Math.sin(time * 4f));
+        }
+        float radius = grid ? 14f * unit : h / 2f;
+        scratch.set(Palette.BACKGROUND).lerp(edge, enabled ? (primary ? 1f : 0.6f) : 0.25f);
+        brush.roundRect(cx, cy, w, h, radius, scratch, 1f);
+        float inset = Math.max(2f, 1.5f * unit);
+        scratch.set(Palette.BACKGROUND).lerp(edge, primary ? 0.22f : 0.12f);
+        brush.roundRect(cx, cy, w - 2f * inset, h - 2f * inset, radius - inset, scratch, 1f);
+        if (index == focus) {
+            // Keyboard focus: a thin light ring.
+            scratch.set(Palette.TEXT);
+            brush.glow(Art.Sprite.GLOW, cx, cy, w * 1.15f, h * 1.6f, 0f, scratch, 0.18f);
+        }
+        String label = frameItems.get(index);
+        Color text = !enabled ? Palette.TEXT_DIM : (primary ? Palette.ACCENT : Palette.TEXT);
+        if (grid) {
+            drawTile(index, cx, cy + h * 0.1f, w, h * 0.72f, unit);
+            brush.text(font, label, cx, box.y + h * 0.14f + (box.height - h) / 2f,
+                    menuLayout.itemSize * 0.8f, text, 1f, 0);
+        } else {
+            brush.text(font, label, cx, cy, menuLayout.itemSize, text, 1f, 0);
+        }
     }
 
     /** Slowly drifting colored light behind everything. */
@@ -176,151 +246,141 @@ public abstract class TextMenuScreen extends ScreenAdapter {
     }
 
     /**
-     * The cast: the player's figure runs across, chased by the four
-     * chasers; on the way back the roles turn and the chasers flee.
-     */
-    private void drawParade(float width, float y, float size) {
-        float cycle = 9f;
-        float t = (time % cycle) / cycle;
-        boolean back = t >= 0.5f;
-        float phase = back ? (t - 0.5f) * 2f : t * 2f;
-        float span = width + size * 9f;
-        float lead = -size * 4.5f + span * phase;
-        float direction = back ? -1f : 1f;
-        float headX = back ? width - lead : lead;
-        for (int i = 0; i < 4; i++) {
-            // Chasing: behind the player. Fleeing: ahead of it.
-            float x = headX + (back ? direction : -direction) * size * (1.6f + i * 1.15f);
-            float bob = (float) Math.sin(time * 9f + i) * size * 0.05f;
-            EnemyType type = EnemyType.forIndex(i);
-            Color body = back ? Palette.SCARED : Palette.enemy(type);
-            brush.draw(spriteOf(type), x, y + bob, size, size, 0f, Palette.rim(body), 1f);
-            brush.draw(spriteOf(type), x, y + bob, size * 0.8f, size * 0.8f, 0f, body, 1f);
-            float look = direction * size * 0.06f;
-            for (int side = -1; side <= 1; side += 2) {
-                float ex = x + side * size * 0.15f + look;
-                brush.draw(Art.Sprite.DISC, ex, y + bob + size * 0.04f, size * 0.25f,
-                        Palette.EYE_WHITE, 1f);
-                brush.draw(Art.Sprite.DISC, ex + look * 0.6f,
-                        y + bob + size * 0.04f, size * (back ? 0.07f : 0.12f), Palette.PUPIL, 1f);
-            }
-        }
-        float squash = 0.06f * (float) Math.sin(time * 20f);
-        brush.glow(Art.Sprite.GLOW, headX, y, size * 1.8f, Palette.PLAYER_GLOW, 0.3f);
-        brush.draw(Art.Sprite.DISC, headX, y, size * (1f + squash), size * (1f - squash), 0f,
-                Palette.PLAYER_RIM, 1f);
-        brush.draw(Art.Sprite.BALL, headX, y, size * 0.86f * (1f + squash),
-                size * 0.86f * (1f - squash), 0f, Palette.PLAYER, 1f);
-        float face = direction * size * 0.12f;
-        for (int side = -1; side <= 1; side += 2) {
-            float ex = headX + face + side * size * 0.16f;
-            brush.draw(Art.Sprite.DISC, ex, y + size * 0.12f, size * 0.27f, Palette.EYE_WHITE, 1f);
-            brush.draw(Art.Sprite.DISC, ex + direction * size * 0.04f, y + size * 0.12f,
-                    size * 0.14f, Palette.PUPIL, 1f);
-        }
-        float open = Math.abs((float) Math.sin(time * 12f));
-        brush.draw(Art.Sprite.DISC, headX + face, y - size * 0.16f, size * 0.24f,
-                size * (0.06f + 0.18f * open), 0f, Palette.MOUTH, 1f);
-    }
-
-    private static Art.Sprite spriteOf(EnemyType type) {
-        switch (type) {
-            case BRUTE:
-                return Art.Sprite.BOX;
-            case DART:
-                return Art.Sprite.DART;
-            case PINCER:
-                return Art.Sprite.CRAB;
-            default:
-                return Art.Sprite.STAR;
-        }
-    }
-
-    /**
-     * Vertical menu layout for one screen size: body text sits below
-     * the title, the items start below the body text. When the text
-     * does not fit (long bodies, landscape), body and item text shrink
-     * together. All positions are y-up.
+     * Pixel layout of a menu screen (y up): header, body text, custom
+     * content and the items. Buttons get at least 48 dp of height; when
+     * everything does not fit, gaps and text shrink first.
      */
     static final class MenuLayout {
 
-        /** Top of the first body text line in pixels (y-up). */
+        final Rectangle back;
+        final float unit;
+        final float titleY;
+        final float titleSize;
         final float bodyTop;
-        /** Font scale of the body text (multiple of the former 15 px font). */
-        final float bodyScale;
-        /** Distance between two body text baselines in pixels. */
-        final float bodyLineStep;
-        /** Font scale of the menu items. */
-        final float itemScale;
-        /** Center of the first item, relative to the screen height. */
-        final float firstItemY;
-        /** Distance between two item centers, relative to the screen height. */
-        final float rowHeight;
+        final float bodySize;
+        final float bodyStep;
+        final float contentTop;
+        final float itemSize;
+        final int columns;
+        private final List<Rectangle> items;
 
-        private MenuLayout(float bodyTop, float bodyScale, float bodyLineStep,
-                float itemScale, float firstItemY, float rowHeight) {
+        private MenuLayout(Rectangle back, float unit, float titleY, float titleSize, float bodyTop,
+                           float bodySize, float bodyStep, float contentTop, float itemSize,
+                           int columns, List<Rectangle> items) {
+            this.back = back;
+            this.unit = unit;
+            this.titleY = titleY;
+            this.titleSize = titleSize;
             this.bodyTop = bodyTop;
-            this.bodyScale = bodyScale;
-            this.bodyLineStep = bodyLineStep;
-            this.itemScale = itemScale;
-            this.firstItemY = firstItemY;
-            this.rowHeight = rowHeight;
+            this.bodySize = bodySize;
+            this.bodyStep = bodyStep;
+            this.contentTop = contentTop;
+            this.itemSize = itemSize;
+            this.columns = columns;
+            this.items = items;
         }
 
-        /**
-         * @param screenHeight       screen height in pixels
-         * @param bodyLines          number of body text lines
-         * @param itemCount          number of menu items
-         * @param uiScale            density-aware UI scale
-         * @param lineHeightPerScale font line height in pixels at scale 1
-         */
-        static MenuLayout compute(float screenHeight, int bodyLines, int itemCount,
-                float uiScale, float lineHeightPerScale) {
-            // Below the title, which is drawn at 2.5x with its top at TITLE_TOP.
-            float bodyTop = Math.min(screenHeight * BODY_TOP, screenHeight * TITLE_TOP
-                    - lineHeightPerScale * 2.5f * uiScale - screenHeight * 0.02f);
-            float preferredBody = 1.2f * uiScale;
-            float preferredItem = (itemCount > 6 ? 1.4f : 1.8f) * uiScale;
-            float factor = 1f;
-            while (true) {
-                float bodyScale = preferredBody * factor;
-                float itemScale = preferredItem * factor;
-                float bodyStep = lineHeightPerScale * bodyScale * LINE_SPACING;
-                float itemLine = lineHeightPerScale * itemScale;
-                float first = screenHeight * FIRST_ITEM_Y;
-                if (bodyLines > 0) {
-                    float bodyBottom = bodyTop - bodyLines * bodyStep;
-                    first = Math.min(first,
-                            bodyBottom - screenHeight * BODY_GAP - itemLine / 2f);
+        static MenuLayout compute(float width, float height, float unit, float insetTop,
+                                  float insetBottom, boolean header, int bodyLines,
+                                  float contentHeight, int itemCount, int columns) {
+            MenuLayout layout = null;
+            // On short screens (landscape phones) everything shrinks until it fits.
+            for (int attempt = 0; attempt < 6; attempt++) {
+                layout = computeOnce(width, height, unit, insetTop, insetBottom, header,
+                        bodyLines, contentHeight, itemCount, columns);
+                if (layout.items.isEmpty()
+                        || layout.items.get(layout.items.size() - 1).y >= insetBottom) {
+                    return layout;
                 }
-                float available = first - screenHeight * LAST_ITEM_Y;
-                float needed = Math.max(0, itemCount - 1) * itemLine * LINE_SPACING;
-                if ((needed <= available && first > screenHeight * LAST_ITEM_Y)
-                        || factor <= MIN_TEXT_FACTOR) {
-                    float firstRelative = first / screenHeight;
-                    float row = itemCount <= 1 ? ROW_HEIGHT
-                            : Math.min(ROW_HEIGHT, available / screenHeight / (itemCount - 1));
-                    return new MenuLayout(bodyTop, bodyScale, bodyStep, itemScale,
-                            firstRelative, row);
-                }
-                factor = Math.max(MIN_TEXT_FACTOR, factor * 0.92f);
+                unit *= 0.85f;
+                contentHeight *= 0.85f;
             }
+            return layout;
         }
 
-        /** @return the vertical center (y-up) of the item with the given index */
-        float itemCenterY(float screenHeight, int index) {
-            return screenHeight * (firstItemY - index * rowHeight);
+        private static MenuLayout computeOnce(float width, float height, float unit,
+                                              float insetTop, float insetBottom, boolean header,
+                                              int bodyLines, float contentHeight, int itemCount,
+                                              int columns) {
+            float top = height - insetTop;
+            float headerHeight = header ? 72f * unit : 12f * unit;
+            float backSize = 44f * unit;
+            Rectangle back = new Rectangle(14f * unit, top - headerHeight / 2f - backSize / 2f,
+                    backSize, backSize);
+            float titleSize = 21f * unit;
+            float titleY = top - headerHeight / 2f;
+            float bodySize = 9f * unit;
+            float bodyStep = bodySize * 2.3f;
+            float bodyTop = top - headerHeight - 10f * unit;
+            float bottom = insetBottom + 24f * unit;
+            float contentTop = bodyTop - bodyLines * bodyStep - (bodyLines > 0 ? 14f * unit : 0f);
+            float itemsTop = contentTop - contentHeight - (contentHeight > 0f ? 16f * unit : 0f);
+            List<Rectangle> items = new ArrayList<>();
+            float itemSize;
+            if (columns > 1) {
+                int rows = (itemCount + columns - 1) / columns;
+                float gap = 12f * unit;
+                float gridWidth = Math.min(width - 32f * unit, columns * 150f * unit);
+                float tileW = (gridWidth - (columns - 1) * gap) / columns;
+                float tileH = Math.min(tileW * 1.25f,
+                        (itemsTop - bottom - (rows - 1) * gap) / Math.max(1, rows));
+                tileH = Math.max(tileH, 48f * unit);
+                float left = (width - gridWidth) / 2f;
+                for (int i = 0; i < itemCount; i++) {
+                    int row = i / columns;
+                    int col = i % columns;
+                    items.add(new Rectangle(left + col * (tileW + gap),
+                            itemsTop - (row + 1) * tileH - row * gap, tileW, tileH));
+                }
+                itemSize = Math.min(13f * unit, tileH * 0.16f);
+            } else {
+                float buttonH = 56f * unit;
+                float gap = 16f * unit;
+                float needed = itemCount * buttonH + Math.max(0, itemCount - 1) * gap;
+                float available = itemsTop - bottom;
+                if (needed > available && itemCount > 0) {
+                    gap = 8f * unit;
+                    buttonH = Math.max(48f * unit * 0.85f,
+                            (available - (itemCount - 1) * gap) / itemCount);
+                    needed = itemCount * buttonH + (itemCount - 1) * gap;
+                }
+                float buttonW = Math.min(width - 48f * unit, 300f * unit);
+                // The buttons sit a little above the middle of the free space.
+                float start = itemsTop - Math.max(0f, (available - needed) * 0.4f);
+                for (int i = 0; i < itemCount; i++) {
+                    float y = start - i * (buttonH + gap) - buttonH;
+                    items.add(new Rectangle((width - buttonW) / 2f, y, buttonW, buttonH));
+                }
+                itemSize = Math.min(13f * unit, buttonH * 0.3f);
+            }
+            return new MenuLayout(back, unit, titleY, titleSize, bodyTop, bodySize, bodyStep,
+                    contentTop, itemSize, columns, items);
+        }
+
+        Rectangle item(int index) {
+            return items.get(index);
+        }
+
+        int itemCount() {
+            return items.size();
         }
 
         /**
-         * Maps a touch position (y counted from the top, as reported by
-         * libGDX) to a menu item index, or -1 if no item was hit.
+         * Maps a touch (y counted from the top, as reported by libGDX) to an
+         * item index, {@link #BACK} for the back arrow, or -1.
          */
-        int itemIndexAt(float touchY, float screenHeight, int itemCount) {
+        int hit(float touchX, float touchY, float screenHeight, boolean hasBack) {
             float yUp = screenHeight - touchY;
-            for (int i = 0; i < itemCount; i++) {
-                if (Math.abs(yUp - itemCenterY(screenHeight, i))
-                        <= screenHeight * rowHeight / 2f) {
+            if (hasBack) {
+                // Generous target around the arrow.
+                Rectangle b = back;
+                if (touchX >= b.x - b.width * 0.3f && touchX <= b.x + b.width * 1.3f
+                        && yUp >= b.y - b.height * 0.3f && yUp <= b.y + b.height * 1.3f) {
+                    return BACK;
+                }
+            }
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).contains(touchX, yUp)) {
                     return i;
                 }
             }
@@ -330,6 +390,14 @@ public abstract class TextMenuScreen extends ScreenAdapter {
 
     /** Chooses the given item and plays the menu confirmation sound. */
     private void choose(int index) {
+        if (index == BACK) {
+            game.sounds().play(SoundEffect.MENU);
+            onBack();
+            return;
+        }
+        if (index < 0 || index >= frameItems.size() || !isEnabled(index)) {
+            return;
+        }
         game.sounds().play(SoundEffect.MENU);
         onItem(index);
     }
@@ -354,19 +422,28 @@ public abstract class TextMenuScreen extends ScreenAdapter {
 
         @Override
         public boolean keyDown(int keycode) {
-            int count = items().size();
+            int count = frameItems.size();
+            int step = menuLayout != null && menuLayout.columns > 1 ? menuLayout.columns : 1;
             switch (keycode) {
                 case Input.Keys.UP:
                 case Input.Keys.W:
-                    selected = (selected + count - 1) % count;
+                    focus = count == 0 ? -1 : (Math.max(focus, 0) + count - step) % count;
                     return true;
                 case Input.Keys.DOWN:
                 case Input.Keys.S:
-                    selected = (selected + 1) % count;
+                    focus = count == 0 ? -1 : (focus + step + count) % count;
+                    return true;
+                case Input.Keys.LEFT:
+                case Input.Keys.A:
+                    focus = count == 0 ? -1 : (Math.max(focus, 0) + count - 1) % count;
+                    return true;
+                case Input.Keys.RIGHT:
+                case Input.Keys.D:
+                    focus = count == 0 ? -1 : (focus + 1 + count) % count;
                     return true;
                 case Input.Keys.ENTER:
                 case Input.Keys.SPACE:
-                    choose(selected);
+                    choose(focus >= 0 ? focus : Math.max(0, primaryItem()));
                     return true;
                 case Input.Keys.ESCAPE:
                 case Input.Keys.BACK:
@@ -387,26 +464,26 @@ public abstract class TextMenuScreen extends ScreenAdapter {
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-            if (menuLayout == null || pointer != 0) {
+            if (menuLayout == null || pressedPointer >= 0) {
                 return false;
             }
-            pressed = menuLayout.itemIndexAt(screenY, Gdx.graphics.getHeight(),
-                    items().size());
-            if (pressed >= 0) {
-                selected = pressed;
+            pressed = menuLayout.hit(screenX, screenY, Gdx.graphics.getHeight(), !isRoot());
+            if (pressed == -1) {
+                return false;
             }
-            return pressed >= 0;
+            pressedPointer = pointer;
+            return true;
         }
 
         @Override
         public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-            if (menuLayout == null || pointer != 0) {
+            if (menuLayout == null || pointer != pressedPointer) {
                 return false;
             }
-            int index = menuLayout.itemIndexAt(screenY, Gdx.graphics.getHeight(),
-                    items().size());
-            boolean hit = index >= 0 && index == pressed;
+            int index = menuLayout.hit(screenX, screenY, Gdx.graphics.getHeight(), !isRoot());
+            boolean hit = index != -1 && index == pressed;
             pressed = -1;
+            pressedPointer = -1;
             if (hit) {
                 choose(index);
             }

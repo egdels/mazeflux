@@ -59,6 +59,36 @@ dem Neuaufbau; wo sie widersprechen, gilt dieser Abschnitt.
   unsichtbar mit fester Frame-Zeit, optional mit Computerspieler
   (`AutoPlayer`), und speichert Bildschirmfotos
 
+### Geändert (erste Prüfrunde)
+
+* Wände als erhabene Blöcke mit runden Ecken, Fase und Schlagschatten
+  (`MazePainter`); jedes Level hat sein eigenes Farbthema
+* Neue Figuren-Zeichnung (`Figures`) mit Gesichtsausdrücken: Flux
+  (Spieler), Klotz, Pfeil, Zwick und Funkel; verängstigte Jäger
+  behalten ihre Farbe, werden blasser und schwitzen
+* Zwinger als Wirbel-Portal, Tunnel als leuchtende Ringe;
+  Edelstein mit Restzeit-Ring; ab 12 Punkten zeigt ein Pfeil zum
+  nächsten Punkt
+* Hauptmenü mit Logo und Figurenreihe, Level-Auswahl als Kacheln mit
+  Labyrinth-Vorschau und Schloss, neue Bestenliste mit Level je
+  Eintrag, Zurück-Pfeil oben links statt „Zurück“-Knöpfen
+* Obere Leiste mit Level-Chip; Leben und Flow-Anzeige unter dem
+  Labyrinth, wenn Platz ist; Flow-Abbruch blinkt rot
+* Pause- und Game-over-Karte mit Knöpfen („Weiter“, „Hauptmenü“,
+  „Nochmal“, „Neues Spiel ab Level 1“); nach der Pause zählt ein
+  Countdown herunter, Wischen setzt nicht mehr fort; Zurück während
+  „Geschafft!“ wird ignoriert
+* „Geschafft!“-Karte mit Punkten, bestem Flow und Edelsteinen,
+  dazu Konfetti; kurzer Bildstopp beim Gefangenwerden
+* Android: Pause bei Fokusverlust (z. B. Benachrichtigungsleiste),
+  laufender Punktestand wird beim Pausieren gesichert und beim
+  nächsten Start in die Bestenliste übernommen, Hochformat fest,
+  Freischalt-Testschalter nur in Debug-Builds, keine
+  Abhängigkeits-Metadaten im APK
+* Spielregeln (Jäger finden Verstecke, Endspurt, Wischkurven, späte
+  Abbiegungen, Schwierigkeit bis Level 16): siehe
+  `docs/GAMEPLAY_RULES.md`
+
 ### Entfernt (Neuaufbau)
 
 * Desktop-Solver (`SolverLauncher`, `AutoPilot`, Task `runSolver`)

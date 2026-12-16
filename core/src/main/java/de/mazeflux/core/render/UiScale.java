@@ -25,4 +25,18 @@ public final class UiScale {
         }
         return Math.max(1f, Gdx.graphics.getDensity());
     }
+
+    /**
+     * Layout unit for screens of the given size: about one density
+     * independent pixel on phones, larger on tablets so the interface
+     * grows with the screen.
+     */
+    public static float unit(float width, float height) {
+        return unit(width, height, factor());
+    }
+
+    static float unit(float width, float height, float density) {
+        float bySize = Math.min(width, height) / 380f;
+        return Math.max(density * 0.75f, Math.min(density * 2.2f, bySize));
+    }
 }

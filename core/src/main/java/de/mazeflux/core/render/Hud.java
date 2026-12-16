@@ -1,233 +1,305 @@
 package de.mazeflux.core.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.math.Rectangle;
 
 import de.mazeflux.core.sim.GameSimulation;
-import de.mazeflux.core.sim.GameState;
 
 /**
- * The bar above the maze (score, level, lives, flow, best score and the
- * pause button) and the messages shown over the maze.
+ * Everything drawn over the game: the bar above the maze (score, level,
+ * best score and the pause button), lives and the flow meter (below the
+ * maze when there is room, else in the bar), and the message cards with
+ * their buttons.
  */
 public final class Hud {
+
+    /** What a card button does. */
+    public enum Action { RESUME, MENU, RETRY, NEW_GAME }
+
+    /** A tappable button on a card. */
+    public static final class Button {
+        public final Rectangle box = new Rectangle();
+        public Action action;
+        public String label;
+        public boolean primary;
+    }
+
+    /** A message card: a title, text lines and buttons. */
+    public static final class Card {
+        String title;
+        Color titleColor = Palette.TEXT;
+        final List<String> lines = new ArrayList<>();
+        final List<Color> lineColors = new ArrayList<>();
+        final List<Button> buttons = new ArrayList<>();
+        /** 0 = centered on the play area, 1 = in its upper third. */
+        boolean high;
+
+        public Card title(String text, Color color) {
+            title = text;
+            titleColor = color;
+            return this;
+        }
+
+        public Card line(String text, Color color) {
+            lines.add(text);
+            lineColors.add(color);
+            return this;
+        }
+
+        public Card button(String label, Action action, boolean primary) {
+            Button button = new Button();
+            button.label = label;
+            button.action = action;
+            button.primary = primary;
+            buttons.add(button);
+            return this;
+        }
+
+        public Card high() {
+            high = true;
+            return this;
+        }
+
+        public List<Button> buttons() {
+            return buttons;
+        }
+    }
 
     /** Layout of the screen in pixels, y up. */
     public static final class Layout {
         public final Rectangle bar = new Rectangle();
         public final Rectangle play = new Rectangle();
         public final Rectangle pauseButton = new Rectangle();
+        /** Room below the maze for lives and the flow meter; empty if too small. */
+        public final Rectangle footer = new Rectangle();
         public float unit;
     }
 
     private final Brush brush;
+    private final Figures figures;
     private final Color scratch = new Color();
+    private final Layout layout = new Layout();
+    private float flowBrokenAt = -10f;
 
     public Hud(Brush brush) {
         this.brush = brush;
+        this.figures = new Figures(brush);
+    }
+
+    /** Lets the flow meter flash red; {@code time} is the screen's clock. */
+    public void flowBroken(float time) {
+        flowBrokenAt = time;
     }
 
     /**
-     * Splits the screen into the bar and the play area. {@code density}
-     * is the platform's density factor (1 on a desktop, ~2.6 on a phone).
+     * Splits the screen into the bar and the play area. The returned
+     * layout is reused by the next call.
      */
-    public static Layout layout(float width, float height, float density, SafeInsets insets) {
-        Layout layout = new Layout();
-        float unit = Math.max(1f, density);
-        // Never let the bar take more than 16 % of the height (landscape).
-        float barHeight = Math.min(64f * unit, height * 0.16f);
-        layout.unit = barHeight / 64f;
+    public Layout layout(float width, float height, SafeInsets insets) {
+        float unit = UiScale.unit(width, height);
+        // Never let the bar take more than 14 % of the height (landscape).
+        float barHeight = Math.min(62f * unit, height * 0.14f);
+        layout.unit = barHeight / 62f;
         float top = height - insets.top;
         float left = insets.left;
         float right = width - insets.right;
-        layout.bar.set(left, top - barHeight, right - left, barHeight);
-        float margin = 6f * layout.unit;
+        // On wide screens the bar stays as wide as a phone and centered.
+        float barWidth = Math.min(right - left, 430f * layout.unit);
+        float barLeft = left + (right - left - barWidth) / 2f;
+        layout.bar.set(barLeft, top - barHeight, barWidth, barHeight);
+        float margin = 4f * layout.unit;
         layout.play.set(left + margin, insets.bottom + margin,
                 right - left - 2f * margin, top - barHeight - insets.bottom - 2f * margin);
         float button = 44f * layout.unit;
-        layout.pauseButton.set(right - button - 8f * layout.unit,
+        layout.pauseButton.set(barLeft + barWidth - button - 6f * layout.unit,
                 top - barHeight / 2f - button / 2f, button, button);
+        layout.footer.set(0, 0, 0, 0);
         return layout;
     }
 
-    public void render(GameSimulation sim, Layout layout, BitmapFont font, int best,
-                       float time, boolean newBest, boolean acceptsContinue) {
-        float u = layout.unit;
-        Rectangle bar = layout.bar;
-        float midY = bar.y + bar.height / 2f;
-        float left = bar.x + 14f * u;
-
-        // Score and lives on the left.
-        brush.text(font, "PUNKTE", left, midY + 15f * u, 7f * u, Palette.TEXT_DIM, 1f, -1);
-        brush.text(font, String.valueOf(sim.score()), left, midY - 3f * u, 15f * u,
-                Palette.TEXT, 1f, -1);
-        for (int i = 0; i < sim.lives() - 1 && i < GameSimulation.MAX_LIVES; i++) {
-            float x = left + 7f * u + i * 16f * u;
-            float y = midY - 21f * u;
-            brush.draw(Art.Sprite.DISC, x, y, 13f * u, Palette.PLAYER_RIM, 1f);
-            brush.draw(Art.Sprite.BALL, x, y, 11f * u, Palette.PLAYER, 1f);
+    /** Uses the room between the maze's bottom edge and the screen bottom, if big enough. */
+    public void placeFooter(float mazeBottom, float bottomInset) {
+        float height = mazeBottom - bottomInset;
+        if (height >= 40f * layout.unit) {
+            float h = Math.min(height, 70f * layout.unit);
+            layout.footer.set(layout.bar.x, mazeBottom - h, layout.bar.width, h);
+        } else {
+            layout.footer.set(0, 0, 0, 0);
         }
-
-        // Level and flow in the middle.
-        float centerX = bar.x + bar.width / 2f;
-        brush.text(font, "LEVEL " + sim.difficulty().level(), centerX, midY + 15f * u, 7f * u,
-                Palette.TEXT_DIM, 1f, 0);
-        drawFlow(sim, centerX, midY - 6f * u, u, time);
-
-        // Best score left of the pause button.
-        float bestX = layout.pauseButton.x - 12f * u;
-        brush.text(font, "REKORD", bestX, midY + 15f * u, 7f * u, Palette.TEXT_DIM, 1f, 1);
-        brush.text(font, String.valueOf(Math.max(best, sim.score())), bestX, midY - 3f * u,
-                11f * u, Palette.ACCENT, 1f, 1);
-
-        drawPauseButton(layout.pauseButton, sim.state() == GameState.PAUSED);
-        drawMessages(sim, layout, font, time, newBest, acceptsContinue);
     }
 
-    private void drawFlow(GameSimulation sim, float centerX, float y, float u, float time) {
+    public void render(GameSimulation sim, BitmapFont font, int best, float time) {
+        float u = layout.unit;
+        Rectangle bar = layout.bar;
+        float labelY = bar.y + bar.height * 0.72f;
+        float valueY = bar.y + bar.height * 0.36f;
+        float left = bar.x + 14f * u;
+        float label = 8.5f * u;
+        float value = 15f * u;
+
+        brush.text(font, "PUNKTE", left, labelY, label, Palette.TEXT_DIM, 1f, -1);
+        brush.text(font, String.valueOf(sim.score()), left, valueY, value, Palette.TEXT, 1f, -1);
+
+        float bestX = layout.pauseButton.x - 12f * u;
+        brush.text(font, "REKORD", bestX, labelY, label, Palette.TEXT_DIM, 1f, 1);
+        brush.text(font, String.valueOf(Math.max(best, sim.score())), bestX, valueY, value,
+                Palette.ACCENT, 1f, 1);
+
+        // The level as a chip in the middle.
+        float centerX = bar.x + bar.width * 0.47f;
+        String levelText = "Level " + sim.difficulty().level();
+        float chipW = brush.measure(font, levelText, label * 1.15f) + 22f * u;
+        scratch.set(Palette.BACKGROUND).lerp(Palette.wall(sim.difficulty().level()), 0.45f);
+        brush.pill(centerX, labelY, chipW, 19f * u, scratch, 1f);
+        brush.text(font, levelText, centerX, labelY, label * 1.15f, Palette.TEXT, 1f, 0);
+
+        Rectangle footer = layout.footer;
+        if (footer.height > 0f) {
+            float y = footer.y + footer.height * 0.5f;
+            drawLives(sim, footer.x + 18f * u, y, 22f * u, time);
+            drawFlow(sim, font, footer.x + footer.width * 0.62f, y + 4f * u, 1.25f * u, time);
+        } else {
+            drawFlow(sim, font, centerX, valueY - 2f * u, u, time);
+            drawLives(sim, left + 6f * u, bar.y + 4f * u, 11f * u, time);
+        }
+        drawPauseButton(layout.pauseButton, sim.state() == de.mazeflux.core.sim.GameState.PAUSED);
+    }
+
+    /** Spare lives as small heads of the player's figure. */
+    private void drawLives(GameSimulation sim, float x, float y, float size, float time) {
+        int spare = Math.max(0, sim.lives() - 1);
+        for (int i = 0; i < spare && i < GameSimulation.MAX_LIVES; i++) {
+            float bob = (float) Math.sin(time * 3f + i * 0.8f) * size * 0.04f;
+            figures.player(x + i * size * 1.25f, y + bob, size, 0f, 0f, Figures.Mood.NORMAL, 0f,
+                    0f, 1f, 0f, time + i);
+        }
+    }
+
+    private void drawFlow(GameSimulation sim, BitmapFont font, float centerX, float y, float u,
+                          float time) {
         int flow = sim.flowLevel();
-        float segment = 18f * u;
+        float segment = 20f * u;
         float gap = 4f * u;
+        float height = 7f * u;
         float total = GameSimulation.MAX_FLOW * segment + (GameSimulation.MAX_FLOW - 1) * gap;
         float x0 = centerX - total / 2f + segment / 2f;
+        float broken = time - flowBrokenAt;
+        boolean flashing = broken >= 0f && broken < 0.6f && ((int) (broken * 10f)) % 2 == 0;
         for (int i = 0; i < GameSimulation.MAX_FLOW; i++) {
             float x = x0 + i * (segment + gap);
-            scratch.set(Palette.BACKGROUND).lerp(Palette.TEXT_DIM, 0.3f);
-            brush.pill(x, y, segment, 6f * u, scratch, 1f);
+            scratch.set(Palette.BACKGROUND).lerp(flashing ? Palette.enemy(
+                    de.mazeflux.core.sim.EnemyType.BRUTE) : Palette.TEXT_DIM, flashing ? 0.7f : 0.3f);
+            brush.pill(x, y, segment, height, scratch, 1f);
             float fill = i < flow ? 1f : (i == flow ? sim.flowProgress() : 0f);
             if (fill > 0f) {
                 scratch.set(Palette.PLAYER).lerp(Palette.ACCENT, i / 3f);
-                float w = segment * fill;
-                brush.pill(x - segment / 2f + Math.max(w, 6f * u) / 2f, y, Math.max(w, 6f * u),
-                        6f * u, scratch, 1f);
+                float w = Math.max(segment * fill, height);
+                brush.pill(x - segment / 2f + w / 2f, y, w, height, scratch, 1f);
                 if (i < flow) {
                     brush.glow(Art.Sprite.GLOW, x, y, segment * 1.6f, scratch,
                             0.25f + 0.1f * (float) Math.sin(time * 8f + i));
                 }
             }
         }
-        if (flow > 0) {
-            brush.text(fontOf(), "FLOW x" + (flow + 1), centerX, y - 12f * u, 7f * u,
-                    Palette.ACCENT, 1f, 0);
-        }
-    }
-
-    private BitmapFont fontOf() {
-        return UiFont.shared();
+        String text = flow > 0 ? "Flow ×" + (flow + 1) : "Flow";
+        brush.text(font, text, centerX, y - 13f * u, 7.5f * u,
+                flow > 0 ? Palette.ACCENT : Palette.TEXT_DIM, 1f, 0);
     }
 
     private void drawPauseButton(Rectangle button, boolean paused) {
         float cx = button.x + button.width / 2f;
         float cy = button.y + button.height / 2f;
-        brush.draw(Art.Sprite.DISC, cx, cy, button.width * 0.82f, Palette.TEXT_DIM, 0.18f);
+        float d = button.width * 0.86f;
+        scratch.set(Palette.BACKGROUND).lerp(Palette.TEXT_DIM, 0.45f);
+        brush.draw(Art.Sprite.DISC, cx, cy, d / Art.shapeFraction(), scratch, 1f);
+        scratch.set(Palette.BACKGROUND).lerp(Palette.TEXT_DIM, 0.25f);
+        brush.draw(Art.Sprite.DISC, cx, cy, (d - 3f * layout.unit) / Art.shapeFraction(),
+                scratch, 1f);
         if (paused) {
-            float s = button.width * 0.3f;
-            brush.draw(Art.Sprite.DART, cx + s * 0.1f, cy, s, s, 0f, Palette.TEXT, 1f);
+            float s = button.width * 0.36f;
+            brush.draw(Art.Sprite.DART, cx + s * 0.08f, cy, s, s, 0f, Palette.TEXT, 1f);
         } else {
-            float h = button.height * 0.32f;
-            float w = button.width * 0.09f;
-            brush.draw(Art.Sprite.BROW, cx - w * 1.1f, cy, h, w * 1.3f, 90f, Palette.TEXT, 1f);
-            brush.draw(Art.Sprite.BROW, cx + w * 1.1f, cy, h, w * 1.3f, 90f, Palette.TEXT, 1f);
+            float h = button.height * 0.34f;
+            float w = button.width * 0.12f;
+            brush.roundRect(cx - w * 0.95f, cy, w, h, w * 0.35f, Palette.TEXT, 1f);
+            brush.roundRect(cx + w * 0.95f, cy, w, h, w * 0.35f, Palette.TEXT, 1f);
         }
     }
 
-    private void drawMessages(GameSimulation sim, Layout layout, BitmapFont font, float time,
-                              boolean newBest, boolean acceptsContinue) {
+    // ---------------------------------------------------------------- cards
+
+    /** Darkens the play area behind a card. */
+    public void dim(float alpha) {
+        Rectangle p = layout.play;
+        brush.draw(Art.Sprite.SQUARE, p.x + p.width / 2f, p.y + p.height / 2f,
+                p.width + 20f * layout.unit, p.height + 20f * layout.unit, 0f, Palette.BACKGROUND,
+                alpha);
+    }
+
+    /**
+     * Draws a card over the play area and lays out its buttons (their
+     * boxes are set for hit tests).
+     *
+     * @param pressed the button being pressed, or null
+     */
+    public void card(Card card, BitmapFont font, Color tint, float time, Button pressed) {
+        float u = layout.unit;
         Rectangle play = layout.play;
+        float titleSize = 24f * u;
+        float lineSize = 10f * u;
+        float buttonH = 50f * u;
+        float gap = 12f * u;
+        float padding = 22f * u;
+        float width = Math.min(play.width - 24f * u, 330f * u);
+        float height = padding * 2f + titleSize;
+        for (int i = 0; i < card.lines.size(); i++) {
+            height += lineSize * 2.4f;
+        }
+        if (!card.buttons.isEmpty()) {
+            height += gap + card.buttons.size() * buttonH + (card.buttons.size() - 1) * gap;
+        }
         float cx = play.x + play.width / 2f;
-        float cy = play.y + play.height / 2f;
-        float big = Math.min(play.width / 10f, 26f * layout.unit);
-        float small = big * 0.42f;
-        switch (sim.state()) {
-            case PAUSED:
-                dim(layout, 0.6f);
-                card(font, cx, cy, play.width,
-                        new Line("PAUSE", big, Palette.TEXT),
-                        new Line("Tippen zum Weiterspielen", small, Palette.TEXT),
-                        new Line("Zurück-Taste: Hauptmenü", small, Palette.TEXT_DIM));
-                break;
-            case LEVEL_CLEAR: {
-                float pulse = 1f + 0.04f * (float) Math.sin(time * 9f);
-                card(font, cx, cy, play.width,
-                        new Line("GESCHAFFT!", big * pulse, Palette.ACCENT));
-                break;
+        float cy = card.high ? play.y + play.height * 0.7f : play.y + play.height / 2f;
+        cy = Math.min(cy, play.y + play.height - height / 2f - 10f * u);
+        float radius = 22f * u;
+        // The rim is lighter than the walls so the card stands out from the maze.
+        scratch.set(tint).lerp(Color.WHITE, 0.35f);
+        brush.roundRect(cx, cy, width, height, radius, scratch, 1f);
+        float edge = Math.max(2f, 2f * u);
+        scratch.set(Palette.BACKGROUND).lerp(tint, 0.1f);
+        brush.roundRect(cx, cy, width - 2f * edge, height - 2f * edge, radius - edge, scratch, 1f);
+
+        float y = cy + height / 2f - padding - titleSize / 2f;
+        brush.boldText(font, card.title, cx, y, titleSize, card.titleColor, 1f);
+        y -= titleSize / 2f;
+        for (int i = 0; i < card.lines.size(); i++) {
+            y -= lineSize * 2.4f;
+            brush.text(font, card.lines.get(i), cx, y + lineSize * 0.6f, lineSize,
+                    card.lineColors.get(i), 1f, 0);
+        }
+        y -= gap;
+        float buttonW = width - 2f * padding;
+        for (Button button : card.buttons) {
+            button.box.set(cx - buttonW / 2f, y - buttonH, buttonW, buttonH);
+            boolean down = button == pressed;
+            float s = down ? 0.95f : 1f;
+            float by = y - buttonH / 2f;
+            Color edgeColor = button.primary ? Palette.ACCENT : tint;
+            if (button.primary) {
+                brush.glow(Art.Sprite.GLOW, cx, by, buttonW * 1.2f, buttonH * 2.2f, 0f,
+                        Palette.ACCENT, 0.18f + 0.06f * (float) Math.sin(time * 4f));
             }
-            case GAME_OVER: {
-                dim(layout, 0.55f);
-                scratch.set(Palette.ACCENT).lerp(Color.WHITE,
-                        0.5f + 0.5f * (float) Math.sin(time * 8f));
-                Line record = newBest ? new Line("Neuer Rekord!", small * 1.2f, scratch) : null;
-                Line again = acceptsContinue
-                        ? new Line("Tippen: nochmal spielen", small, Palette.TEXT) : null;
-                Line menu = acceptsContinue
-                        ? new Line("Zurück-Taste: Hauptmenü", small, Palette.TEXT_DIM) : null;
-                card(font, cx, cy, play.width,
-                        new Line("SPIEL VORBEI", big, Palette.TEXT),
-                        new Line(String.valueOf(sim.score()), big * 0.9f, Palette.ACCENT),
-                        record, again, menu);
-                break;
-            }
-            default:
-                break;
+            scratch.set(Palette.BACKGROUND).lerp(edgeColor, button.primary ? 1f : 0.6f);
+            brush.pill(cx, by, buttonW * s, buttonH * s, scratch, 1f);
+            scratch.set(Palette.BACKGROUND).lerp(edgeColor, button.primary ? 0.25f : 0.12f);
+            brush.pill(cx, by, buttonW * s - 2f * edge, buttonH * s - 2f * edge, scratch, 1f);
+            brush.text(font, button.label, cx, by, 11f * u,
+                    button.primary ? Palette.ACCENT : Palette.TEXT, 1f, 0);
+            y -= buttonH + gap;
         }
-    }
-
-    /** One line of a message card. */
-    private static final class Line {
-        final String text;
-        final float size;
-        final Color color;
-
-        Line(String text, float size, Color color) {
-            this.text = text;
-            this.size = size;
-            this.color = new Color(color);
-        }
-    }
-
-    /** Draws lines (null entries are skipped) centered on a dark card. */
-    private void card(BitmapFont font, float cx, float cy, float maxWidth, Line... lines) {
-        java.util.List<Line> shown = new java.util.ArrayList<>();
-        for (Line line : lines) {
-            if (line != null) {
-                shown.add(line);
-            }
-        }
-        float height = 0f;
-        float width = 0f;
-        for (int i = 0; i < shown.size(); i++) {
-            Line line = shown.get(i);
-            height += i == 0 ? line.size : gap(shown.get(i - 1), line);
-            width = Math.max(width, brush.measure(font, line.text, line.size));
-        }
-        float padding = shown.get(0).size * 1.1f;
-        float cardWidth = Math.min(maxWidth, width + 3f * padding);
-        float cardHeight = height + 2.2f * padding;
-        scratch.set(Palette.BACKGROUND).lerp(Palette.wall(1), 0.35f);
-        brush.roundRect(cx, cy, cardWidth, cardHeight, padding * 0.8f, scratch, 1f);
-        scratch.set(Palette.BACKGROUND).lerp(Palette.wall(1), 0.08f);
-        float edge = Math.max(2f, padding * 0.06f);
-        brush.roundRect(cx, cy, cardWidth - 2f * edge, cardHeight - 2f * edge,
-                padding * 0.8f - edge, scratch, 1f);
-        float y = cy + height / 2f - shown.get(0).size / 2f;
-        for (int i = 0; i < shown.size(); i++) {
-            Line line = shown.get(i);
-            if (i > 0) {
-                y -= gap(shown.get(i - 1), line);
-            }
-            brush.text(font, line.text, cx, y, line.size, line.color, 1f, 0);
-        }
-    }
-
-    /** @return distance between the centers of two lines */
-    private static float gap(Line above, Line below) {
-        return (above.size + below.size) * 1.1f;
-    }
-
-    private void dim(Layout layout, float alpha) {
-        Rectangle play = layout.play;
-        brush.draw(Art.Sprite.SQUARE, play.x + play.width / 2f, play.y + play.height / 2f,
-                play.width + 40f, play.height + 40f, 0f, Palette.BACKGROUND, alpha);
     }
 }

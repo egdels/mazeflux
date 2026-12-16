@@ -25,7 +25,7 @@ Sie initialisieren lediglich das libGDX-Backend und übergeben an
 | `level`   | Levelmodell (`TileMap`, `TileType`, `Level`, `GridPosition`) und strikter Parser (`LevelParser`) |
 | `sim`     | Deterministische Simulation (`GameSimulation`, `Player`, `Enemy`, `EnemyType`, `GameState`, `DifficultySettings`, `Direction`, `GameEventListener`) und Computerspieler (`AutoPlayer`) |
 | `input`   | Wischsteuerung (`SwipeTracker`, `SwipeInput`), Tastatur (`KeyboardController`), Zurück-Taste (`BackKeyFilter`) |
-| `render`  | In Code gemalte Grafik (`Painter`, `Art`, `Palette`), Zeichnen (`Brush`, `WorldRenderer`, `Hud`, `Effects`), Schrift und Skalierung (`UiFont`, `UiScale`, `SafeInsets`) |
+| `render`  | In Code gemalte Grafik (`Painter`, `Art`, `MazePainter`, `Figures`, `Palette`), Zeichnen (`Brush`, `WorldRenderer`, `Hud`, `Effects`), Schrift und Skalierung (`UiFont`, `UiScale`, `SafeInsets`) |
 | `screens` | Bildschirmfluss (Menü, Spiel, Levelauswahl, Einstellungen, Highscores, Über, Lizenzen) |
 | `save`    | Lokale Speicherung hinter der `KeyValueStore`-Abstraktion (Einstellungen, Highscores, Fortschritt) |
 | `audio`   | Soundeffekte hinter der `SoundPlayer`-Abstraktion               |
@@ -94,16 +94,23 @@ damit beim Start alle Sprites einmal in 128×128-Texturen
 (Mipmaps, vormultipliziertes Alpha): Spieler (Kugel), die vier Jäger
 (Kasten, Pfeil, Krabbe, Stern), Glühen, Funken, Ring, Edelstein. Die
 Formen sind weiß mit eingebackener Schattierung und werden beim
-Zeichnen eingefärbt (`Palette`, eigene Wandfarbe je Level). Das
-Labyrinth wird je Level und Kachelgröße einmal als Textur gemalt
-(`Art.paintMaze`).
+Zeichnen eingefärbt (`Palette`, eigenes Farbthema je Level).
+`MazePainter` malt das Labyrinth je Level und Kachelgröße einmal als
+Textur: Gänge sind Kapseln zwischen Kachelmitten, eine morphologische
+Öffnung über exakte euklidische Distanztransformationen rundet die
+Ecken, die Wände erscheinen als erhabene Blöcke mit Fase und
+Schatten. Gemalte Texturen nutzen `PaintedTextureData` und werden
+nach einem Verlust des GL-Kontexts neu gemalt. `Figures` setzt aus den
+Sprites die Figuren mit Gesichtern, Stimmungen und Animationen
+zusammen (Spiel und Menüs).
 
 `Brush` zeichnet Sprites zentriert, gefärbt, skaliert und gedreht,
 normal oder additiv (Glühen). `WorldRenderer` zeichnet Labyrinth,
 Punkte, Kugeln, Edelstein, Jäger und Spieler; `Effects` verwaltet
 Partikel, aufsteigende Punktzahlen, Bildschirmwackeln und Blitze;
-`Hud` zeichnet die obere Leiste (Punkte, Level, Leben, Flow, Bestwert,
-Pause-Schaltfläche) und die Meldungskarten. Das Labyrinth wird in die
+`Hud` zeichnet die obere Leiste (Punkte, Level, Bestwert,
+Pause-Schaltfläche), Leben und Flow (unter dem Labyrinth, wenn Platz
+ist) und die Meldungskarten mit Knöpfen. Das Labyrinth wird in die
 Fläche unter der Leiste eingepasst und zentriert; `SafeInsets` hält
 Abstand zu Display-Aussparungen.
 

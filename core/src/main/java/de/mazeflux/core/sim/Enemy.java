@@ -38,8 +38,10 @@ public final class Enemy {
     float scaredLeft;
     /** Seconds until the chaser leaves the pen. */
     float releaseIn;
-    /** True while the drifter charges at a player it can see. */
+    /** True while the drifter charges at a player it can see (wind-up included). */
     boolean charging;
+    /** Seconds left of the drifter's wind-up before the charge speeds up. */
+    float windUp;
     boolean reverseRequested;
 
     Enemy(EnemyType type, int index, GridPosition start) {
@@ -61,6 +63,7 @@ public final class Enemy {
         copy.scaredLeft = scaredLeft;
         copy.releaseIn = releaseIn;
         copy.charging = charging;
+        copy.windUp = windUp;
         copy.reverseRequested = reverseRequested;
         return copy;
     }
@@ -77,7 +80,20 @@ public final class Enemy {
         scaredLeft = 0f;
         releaseIn = releaseDelay;
         charging = false;
+        windUp = 0f;
         reverseRequested = false;
+    }
+
+    /** Ends a charge, e.g. when the chaser gets scared or eaten. */
+    void stopCharging() {
+        charging = false;
+        windUp = 0f;
+    }
+
+    /** Keeps the figure where it is for rendering, in steps in which it does not move. */
+    void hold() {
+        previousX = x;
+        previousY = y;
     }
 
     public EnemyType type() {
@@ -133,9 +149,25 @@ public final class Enemy {
         return !isScared() && (mode == Mode.ACTIVE || mode == Mode.LEAVING);
     }
 
-    /** @return whether the drifter is charging at the player */
+    /** @return whether the drifter is charging at the player at raised speed (after the wind-up) */
     public boolean isCharging() {
-        return charging;
+        return charging && windUp <= 0f;
+    }
+
+    /**
+     * @return whether the drifter has spotted the player ahead and winds
+     *         up for a charge; it speeds up once the wind-up is over
+     */
+    public boolean isWindingUp() {
+        return charging && windUp > 0f;
+    }
+
+    /**
+     * @return seconds until the chaser leaves the pen, or 0 if it is not
+     *         waiting in the pen; lets the renderer warn shortly before
+     */
+    public float releaseIn() {
+        return mode == Mode.IN_PEN ? Math.max(0f, releaseIn) : 0f;
     }
 
     /** @return the tile the chaser is in */

@@ -4,12 +4,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
-
-import de.mazeflux.core.level.TileMap;
 
 /**
  * The game's art, painted in code at startup. Shapes are white with
@@ -20,7 +17,8 @@ public final class Art implements Disposable {
 
     /** The sprites. */
     public enum Sprite {
-        DISC, BALL, BOX, DART, CRAB, STAR, GLOW, RING, SPARK, GEM, BROW, SQUARE
+        DISC, BALL, BOX, DART, CRAB, STAR, GLOW, RING, SPARK, GEM, BROW, SQUARE,
+        LEAF, SMILE, TEETH, CLAW, DROP, LOCK
     }
 
     static final int SIZE = 128;
@@ -31,13 +29,13 @@ public final class Art implements Disposable {
 
     public Art() {
         for (Sprite sprite : Sprite.values()) {
-            Painter painter = new Painter(SIZE, SIZE);
-            paint(sprite, painter);
-            Pixmap pixmap = painter.toPixmap();
-            Texture texture = new Texture(pixmap, true);
+            Texture texture = new Texture(new PaintedTextureData(() -> {
+                Painter painter = new Painter(SIZE, SIZE);
+                paint(sprite, painter);
+                return painter.toPixmap();
+            }, true));
             texture.setFilter(Texture.TextureFilter.MipMapLinearLinear,
                     Texture.TextureFilter.Linear);
-            pixmap.dispose();
             textures.put(sprite, texture);
             regions.put(sprite, new TextureRegion(texture));
         }
@@ -69,13 +67,47 @@ public final class Art implements Disposable {
             case DART:
                 shaded(p, Painter.polygon(9f, 112f, 64f, 24f, 18f, 44f, 64f, 24f, 110f));
                 break;
-            case CRAB: {
-                Painter.Shape body = Painter.roundBox(C, 72f, 48f, 38f, 24f);
-                Painter.Shape left = Painter.subtract(Painter.circle(22f, 30f, 18f),
-                        Painter.circle(30f, 16f, 9f));
-                Painter.Shape right = Painter.subtract(Painter.circle(106f, 30f, 18f),
-                        Painter.circle(98f, 16f, 9f));
-                shaded(p, Painter.union(body, Painter.union(left, right)));
+            case CRAB:
+                // The body only; the claws are drawn separately so they can snap.
+                shaded(p, Painter.union(Painter.roundBox(C, 74f, 50f, 38f, 26f),
+                        Painter.ellipse(C, 46f, 34f, 22f)));
+                break;
+            case CLAW:
+                shaded(p, Painter.union(Painter.capsule(C, 108f, 38f, 26f, 15f),
+                        Painter.capsule(C, 108f, 90f, 26f, 15f)));
+                break;
+            case LEAF:
+                shaded(p, Painter.intersect(Painter.circle(C - 26f, C, 44f),
+                        Painter.circle(C + 26f, C, 44f)));
+                break;
+            case SMILE:
+                p.fill(Painter.intersect(Painter.outline(Painter.circle(C, C - 10f, 42f), 9f),
+                        (x, y) -> (C + 6f) - y), 1f, 1f, 1f, 1f);
+                break;
+            case TEETH: {
+                Painter.Shape teeth = Painter.roundBox(C, C, 54f, 26f, 10f);
+                for (int i = -1; i <= 1; i++) {
+                    teeth = Painter.subtract(teeth, Painter.roundBox(C + i * 18f, C, 3f, 40f, 1f));
+                }
+                p.fill(teeth, 1f, 1f, 1f, 1f);
+                break;
+            }
+            case DROP:
+                p.fill(Painter.union(Painter.circle(C, C + 18f, 30f),
+                        Painter.polygon(3f, C, C - 50f, C - 25f, C + 4f, C + 25f, C + 4f)),
+                        1f, 1f, 1f, 1f);
+                p.fill(Painter.circle(C - 10f, C + 12f, 8f), 1f, 1f, 1f, 1f);
+                break;
+            case LOCK: {
+                Painter.Shape shackle = Painter.intersect(
+                        Painter.outline(Painter.circle(C, 50f, 26f), 8f), (x, y) -> y - 58f);
+                Painter.Shape legs = Painter.union(Painter.roundBox(C - 26f, 62f, 8f, 10f, 2f),
+                        Painter.roundBox(C + 26f, 62f, 8f, 10f, 2f));
+                Painter.Shape body = Painter.roundBox(C, 88f, 42f, 30f, 8f);
+                Painter.Shape keyhole = Painter.union(Painter.circle(C, 82f, 8f),
+                        Painter.roundBox(C, 96f, 4f, 10f, 2f));
+                p.fill(Painter.union(Painter.union(shackle, legs),
+                        Painter.subtract(body, keyhole)), 1f, 1f, 1f, 1f);
                 break;
             }
             case STAR:
@@ -146,91 +178,6 @@ public final class Art implements Disposable {
         p.fill(Painter.polygon(1f, left), 0.78f, 0.78f, 0.78f, 1f);
         p.fill(Painter.polygon(1f, right), 0.56f, 0.56f, 0.56f, 1f);
         p.fill(Painter.circle(52f, 32f, 7f), 1f, 1f, 1f, 0.9f);
-    }
-
-    // ---------------------------------------------------------------- maze
-
-    /**
-     * Paints a maze: rounded wall blocks with a glowing outline, one
-     * texture for the whole map at exactly {@code tile} pixels per tile.
-     * Everything outside the map counts as wall, so the border reads as
-     * a solid frame.
-     */
-    public static Texture paintMaze(TileMap map, int tile, Color wall) {
-        int width = map.width() * tile;
-        int height = map.height() * tile;
-        Painter p = new Painter(width, height);
-        float inset = 0.22f;
-        float round = 0.2f;
-        float line = Math.max(1.2f, 0.045f * tile);
-        float glow = 0.16f * tile;
-        Color fill = new Color(Palette.BACKGROUND).lerp(wall, 0.13f);
-        Color edge = new Color(wall).lerp(Color.WHITE, 0.3f);
-        for (int py = 0; py < height; py++) {
-            for (int px = 0; px < width; px++) {
-                float fx = (px + 0.5f) / tile;
-                float fy = (py + 0.5f) / tile;
-                float d = wallDistance(map, fx, fy, inset, round) * tile;
-                int i = py * width + px;
-                if (d < 0f) {
-                    float inner = (float) Math.exp(d / (0.05f * tile));
-                    float r = fill.r + wall.r * 0.35f * inner;
-                    float g = fill.g + wall.g * 0.35f * inner;
-                    float b = fill.b + wall.b * 0.35f * inner;
-                    // Deep inside a block the fill fades out, so wide areas
-                    // (like the frame) do not read as a flat panel.
-                    float body = 0.35f + 0.65f * (float) Math.exp(d / (0.35f * tile));
-                    p.blend(i, r, g, b, Painter.clamp01(0.5f - d) * body);
-                } else {
-                    float a = 0.45f * (float) Math.exp(-d / glow);
-                    p.blend(i, wall.r, wall.g, wall.b, a);
-                }
-                float lineCover = Painter.clamp01(line + 0.5f - Math.abs(d));
-                if (lineCover > 0f) {
-                    p.blend(i, edge.r, edge.g, edge.b, lineCover);
-                }
-            }
-        }
-        Pixmap pixmap = p.toPixmap();
-        Texture texture = new Texture(pixmap);
-        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        pixmap.dispose();
-        return texture;
-    }
-
-    /** @return signed distance in tiles from the point to the rounded wall area */
-    static float wallDistance(TileMap map, float fx, float fy, float inset, float round) {
-        int cx = (int) Math.floor(fx);
-        int cy = (int) Math.floor(fy);
-        float best = Float.MAX_VALUE;
-        for (int ty = cy - 1; ty <= cy + 1; ty++) {
-            for (int tx = cx - 1; tx <= cx + 1; tx++) {
-                if (!isWall(map, tx, ty)) {
-                    continue;
-                }
-                float x0 = isWall(map, tx - 1, ty) ? tx - round : tx + inset;
-                float x1 = isWall(map, tx + 1, ty) ? tx + 1 + round : tx + 1 - inset;
-                float y0 = isWall(map, tx, ty - 1) ? ty - round : ty + inset;
-                float y1 = isWall(map, tx, ty + 1) ? ty + 1 + round : ty + 1 - inset;
-                float d = Painter.boxDistance(fx - (x0 + x1) / 2f, fy - (y0 + y1) / 2f,
-                        (x1 - x0) / 2f, (y1 - y0) / 2f, round);
-                best = Math.min(best, d);
-            }
-        }
-        return best == Float.MAX_VALUE ? 1f : best;
-    }
-
-    private static boolean isWall(TileMap map, int x, int y) {
-        if (!map.contains(x, y)) {
-            return true;
-        }
-        switch (map.tileAt(x, y)) {
-            case WALL:
-            case GATE:
-                return true;
-            default:
-                return false;
-        }
     }
 
     @Override
