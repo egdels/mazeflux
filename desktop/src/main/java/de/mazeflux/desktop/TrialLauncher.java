@@ -1,0 +1,212 @@
+package de.mazeflux.desktop;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.utils.ScreenUtils;
+
+import de.mazeflux.core.MazeFluxGame;
+import de.mazeflux.core.screens.GameScreen;
+import de.mazeflux.core.sim.AutoPlayer;
+import de.mazeflux.core.sim.Direction;
+
+/**
+ * Runs the real game in a hidden window with a fixed frame time and
+ * saves screenshots, for automated checks of how the game looks and
+ * plays. Not part of the release.
+ *
+ * <pre>
+ * ./gradlew desktop:trial -Ptrial="--out /tmp/shots --level 3 --auto 1 --shots 1,4,9"
+ * </pre>
+ *
+ * Options: {@code --out DIR} (required), {@code --size WxH} in pixels
+ * (default 1080x2340), {@code --density D} (default 2.75, a phone),
+ * {@code --level N} (start the game; without it the menu is shown),
+ * {@code --auto M} (the computer plays with caution margin M),
+ * {@code --seed S}, {@code --shots t1,t2,...} (seconds of game time),
+ * {@code --steer t:DIR,...} (direction wishes at given seconds) and
+ * {@code --tap t:X:Y,...} (taps at pixel positions, origin top left).
+ */
+public final class TrialLauncher {
+
+    private TrialLauncher() {
+    }
+
+    public static void main(String[] args) {
+        Options options = Options.parse(args);
+        System.setProperty("mazeflux.density", String.valueOf(options.density));
+        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+        config.setTitle("MazeFlux trial");
+        config.setWindowedMode(options.width, options.height);
+        config.setHdpiMode(com.badlogic.gdx.graphics.glutils.HdpiMode.Pixels);
+        config.setInitialVisible(false);
+        config.setResizable(false);
+        config.setForegroundFPS(0);
+        config.useVsync(false);
+        config.setPreferencesConfig(".mazeflux-trial", com.badlogic.gdx.Files.FileType.External);
+        new Lwjgl3Application(new TrialGame(options), config);
+    }
+
+    /** Parsed command line. */
+    static final class Options {
+        File out;
+        int width = 1080;
+        int height = 2340;
+        float density = 2.75f;
+        int level;
+        int autoMargin = -1;
+        long seed = 1L;
+        final List<Float> shots = new ArrayList<>();
+        final List<Float> steerTimes = new ArrayList<>();
+        final List<Direction> steerDirections = new ArrayList<>();
+        final List<float[]> taps = new ArrayList<>();
+
+        static Options parse(String[] args) {
+            Options o = new Options();
+            for (int i = 0; i < args.length - 1; i += 2) {
+                String value = args[i + 1];
+                switch (args[i]) {
+                    case "--out":
+                        o.out = new File(value);
+                        break;
+                    case "--size": {
+                        String[] parts = value.split("x");
+                        o.width = Integer.parseInt(parts[0]);
+                        o.height = Integer.parseInt(parts[1]);
+                        break;
+                    }
+                    case "--density":
+                        o.density = Float.parseFloat(value);
+                        break;
+                    case "--level":
+                        o.level = Integer.parseInt(value);
+                        break;
+                    case "--auto":
+                        o.autoMargin = Integer.parseInt(value);
+                        break;
+                    case "--seed":
+                        o.seed = Long.parseLong(value);
+                        break;
+                    case "--shots":
+                        for (String s : value.split(",")) {
+                            o.shots.add(Float.parseFloat(s));
+                        }
+                        break;
+                    case "--steer":
+                        for (String s : value.split(",")) {
+                            String[] parts = s.split(":");
+                            o.steerTimes.add(Float.parseFloat(parts[0]));
+                            o.steerDirections.add(Direction.valueOf(parts[1]));
+                        }
+                        break;
+                    case "--tap":
+                        for (String s : value.split(",")) {
+                            String[] parts = s.split(":");
+                            o.taps.add(new float[] {Float.parseFloat(parts[0]),
+                                Float.parseFloat(parts[1]), Float.parseFloat(parts[2])});
+                        }
+                        break;
+                    default:
+                        throw new IllegalArgumentException("unknown option " + args[i]);
+                }
+            }
+            if (o.out == null) {
+                throw new IllegalArgumentException("--out is required");
+            }
+            if (o.shots.isEmpty()) {
+                o.shots.add(1f);
+            }
+            return o;
+        }
+    }
+
+    /** The game with fixed frame time, scripted input and screenshots. */
+    static final class TrialGame extends MazeFluxGame {
+
+        private static final float FRAME = 1f / 60f;
+        private final Options options;
+        private float time;
+        private int shotIndex;
+        private int steerIndex;
+        private int tapIndex;
+
+        TrialGame(Options options) {
+            this.options = options;
+        }
+
+        @Override
+        public void create() {
+            super.create();
+            options.out.mkdirs();
+            if (options.level > 0) {
+                startGame(options.level);
+            }
+        }
+
+        @Override
+        public AutoPlayer autoPlayer() {
+            return options.autoMargin >= 0 ? new AutoPlayer(options.autoMargin) : null;
+        }
+
+        @Override
+        public long randomSeed() {
+            return options.seed;
+        }
+
+        @Override
+        public void render() {
+            Screen screen = getScreen();
+            while (steerIndex < options.steerTimes.size()
+                    && options.steerTimes.get(steerIndex) <= time) {
+                if (screen instanceof GameScreen) {
+                    ((GameScreen) screen).simulation()
+                            .requestDirection(options.steerDirections.get(steerIndex));
+                }
+                steerIndex++;
+            }
+            while (tapIndex < options.taps.size() && options.taps.get(tapIndex)[0] <= time) {
+                float[] tap = options.taps.get(tapIndex);
+                int x = Math.round(tap[1]);
+                int y = Math.round(tap[2]);
+                if (Gdx.input.getInputProcessor() != null) {
+                    Gdx.input.getInputProcessor().touchDown(x, y, 0, 0);
+                    Gdx.input.getInputProcessor().touchUp(x, y, 0, 0);
+                }
+                tapIndex++;
+            }
+            if (screen != null) {
+                screen.render(FRAME);
+            }
+            time += FRAME;
+            if (shotIndex < options.shots.size() && time >= options.shots.get(shotIndex)) {
+                save(String.format("shot_%02d_%05.1fs.png", shotIndex, time));
+                shotIndex++;
+                if (shotIndex >= options.shots.size()) {
+                    Gdx.app.exit();
+                }
+            }
+        }
+
+        private void save(String name) {
+            int w = Gdx.graphics.getBackBufferWidth();
+            int h = Gdx.graphics.getBackBufferHeight();
+            byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, w, h, true);
+            for (int i = 3; i < pixels.length; i += 4) {
+                pixels[i] = (byte) 255;
+            }
+            Pixmap pixmap = new Pixmap(w, h, Pixmap.Format.RGBA8888);
+            pixmap.getPixels().put(pixels).flip();
+            PixmapIO.writePNG(Gdx.files.absolute(new File(options.out, name).getAbsolutePath()),
+                    pixmap);
+            pixmap.dispose();
+            System.out.println("saved " + name);
+        }
+    }
+}

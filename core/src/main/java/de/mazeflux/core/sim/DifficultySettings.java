@@ -1,94 +1,74 @@
 package de.mazeflux.core.sim;
 
 /**
- * Immutable per-level balancing parameters. The difficulty of the ten
- * shipped levels rises through faster enemies, shorter vulnerability,
- * shorter scatter breaks, longer chase phases and quicker respawns,
- * while the player speed stays constant so the controls remain
- * predictable. Level 1 matches the defaults used before per-level
- * balancing existed.
- *
- * The concrete curve is documented in {@code docs/GAMEPLAY_RULES.md}.
+ * Tuning values of one level. Later levels get faster chasers, a
+ * shorter scared time and quicker releases from the pen; the player's
+ * own speed stays the same, so the controls never feel different.
  */
 public final class DifficultySettings {
 
-    /** Number of levels the difficulty curve is defined for. */
-    public static final int MAX_LEVEL = 10;
+    /** Player speed in tiles per second, without flow bonus. */
+    public static final float PLAYER_SPEED = 5.0f;
 
-    /**
-     * Vulnerability lost per level, in seconds (6.0 s in level 1 down
-     * to 1.5 s in level 10). Measured with simulated test players,
-     * this is the lever that raises the difficulty of the later,
-     * larger levels most reliably without making them unfair.
-     */
-    static final float VULNERABLE_SECONDS_PER_LEVEL = 0.5f;
-
+    private final int level;
     private final float enemySpeed;
-    private final float vulnerableEnemySpeed;
-    private final float vulnerableSeconds;
-    private final float scatterSeconds;
+    private final float scaredSpeed;
+    private final float scaredSeconds;
+    private final float releaseInterval;
+    private final float[] scatterSeconds;
     private final float chaseSeconds;
-    private final float respawnSeconds;
 
-    private DifficultySettings(float enemySpeed, float vulnerableEnemySpeed,
-                               float vulnerableSeconds, float scatterSeconds,
-                               float chaseSeconds, float respawnSeconds) {
-        this.enemySpeed = enemySpeed;
-        this.vulnerableEnemySpeed = vulnerableEnemySpeed;
-        this.vulnerableSeconds = vulnerableSeconds;
-        this.scatterSeconds = scatterSeconds;
-        this.chaseSeconds = chaseSeconds;
-        this.respawnSeconds = respawnSeconds;
+    private DifficultySettings(int level) {
+        int step = Math.min(Math.max(level, 1), 12) - 1;
+        this.level = level;
+        this.enemySpeed = 3.75f + 0.1f * step;
+        this.scaredSpeed = 2.5f + 0.05f * step;
+        this.scaredSeconds = Math.max(2.0f, 7.0f - 0.55f * step);
+        this.releaseInterval = Math.max(1.2f, 4.0f - 0.3f * step);
+        float scatter = Math.max(3.0f, 7.0f - 0.4f * step);
+        this.scatterSeconds = new float[] {scatter, scatter, scatter * 0.7f, scatter * 0.5f};
+        this.chaseSeconds = 18f + step;
     }
 
-    /**
-     * Returns the settings of the given 1-based level number. Numbers
-     * outside the defined range are clamped, so a hypothetical level 11
-     * plays like level {@value #MAX_LEVEL}.
-     */
-    public static DifficultySettings forLevel(int levelNumber) {
-        int step = Math.max(1, Math.min(MAX_LEVEL, levelNumber)) - 1;
-        return new DifficultySettings(
-                EnemyActor.NORMAL_SPEED + 0.05f * step,
-                EnemyActor.VULNERABLE_SPEED + 0.05f * step,
-                EnemyActor.VULNERABLE_SECONDS - VULNERABLE_SECONDS_PER_LEVEL * step,
-                GameSimulation.SCATTER_SECONDS - 0.3f * step,
-                GameSimulation.CHASE_SECONDS + 1.0f * step,
-                EnemyActor.RESPAWN_SECONDS - 0.05f * step);
+    /** @return the settings of the given 1-based level */
+    public static DifficultySettings forLevel(int level) {
+        return new DifficultySettings(level);
     }
 
-    /** Settings of the easiest level, used as the default. */
-    public static DifficultySettings defaults() {
-        return forLevel(1);
+    public int level() {
+        return level;
     }
 
-    /** @return enemy speed while scattering or chasing, in tiles per second */
+    /** @return chaser speed in tiles per second while hunting */
     public float enemySpeed() {
         return enemySpeed;
     }
 
-    /** @return enemy speed while vulnerable, in tiles per second */
-    public float vulnerableEnemySpeed() {
-        return vulnerableEnemySpeed;
+    /** @return chaser speed while scared */
+    public float scaredSpeed() {
+        return scaredSpeed;
     }
 
-    /** @return vulnerability duration after an energy item, in seconds */
-    public float vulnerableSeconds() {
-        return vulnerableSeconds;
+    /** @return how long chasers stay scared after an energy orb */
+    public float scaredSeconds() {
+        return scaredSeconds;
     }
 
-    /** @return duration of a SCATTER phase, in seconds */
-    public float scatterSeconds() {
-        return scatterSeconds;
+    /** @return seconds between two releases from the pen */
+    public float releaseInterval() {
+        return releaseInterval;
     }
 
-    /** @return duration of a CHASE phase, in seconds */
+    /**
+     * @param wave 0-based number of the scatter/chase wave
+     * @return length of the scatter phase that opens the wave, 0 once the chasers hunt for good
+     */
+    public float scatterSeconds(int wave) {
+        return wave < scatterSeconds.length ? scatterSeconds[wave] : 0f;
+    }
+
+    /** @return length of each chase phase */
     public float chaseSeconds() {
         return chaseSeconds;
-    }
-
-    /** @return waiting time on the start tile after a defeat, in seconds */
-    public float respawnSeconds() {
-        return respawnSeconds;
     }
 }

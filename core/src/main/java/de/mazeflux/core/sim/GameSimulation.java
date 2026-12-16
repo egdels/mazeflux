@@ -1,6 +1,8 @@
 package de.mazeflux.core.sim;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -11,227 +13,155 @@ import java.util.Set;
 import de.mazeflux.core.level.GridPosition;
 import de.mazeflux.core.level.Level;
 import de.mazeflux.core.level.TileMap;
+import de.mazeflux.core.level.TileType;
 
 /**
- * Deterministic game simulation running on a fixed timestep. Render
- * frame times are fed into {@link #advance(float)}, which internally
- * executes whole fixed steps so that movement, collisions and (later)
- * enemy decisions behave identically at any render framerate.
+ * The rules of one level, independent of rendering and input. The
+ * simulation runs in fixed steps of {@link #STEP} seconds, so it plays
+ * the same on every device and can be replayed in tests.
  *
- * Session 3 adds the central game state machine (see {@link GameState}),
- * collectibles, the score, lives and level completion. While the game
- * is not {@link GameState#RUNNING} the simulation is fully halted: no
- * steps are executed and no frame time is accumulated.
- *
- * Session 4 adds enemies (see {@link EnemyActor}): a global
- * SCATTER/CHASE schedule, vulnerability after energy items, defeat
- * points and the collision rules between player and enemies. All
- * enemy randomness comes from a single injectable seed, keeping the
- * whole simulation deterministic.
- *
- * Session 5 adds per-level balancing via {@link DifficultySettings},
- * teleport travel for the player, an extra life at fixed score
- * thresholds and carrying score and lives over into the next level.
- *
- * Every level and every life after a lost one begins with a short
- * {@link GameState#READY} countdown, so enemies spawning close to the
- * player can no longer cost several lives in a row before the player
- * is able to react.
+ * <p>Besides the genre's usual rules (eat every dot, energy orbs make
+ * the chasers edible for a while) the game has <em>flow</em>: dots
+ * eaten without a pause raise the flow level, which multiplies the
+ * points per dot and lets the figure run a little faster. A gap of
+ * {@link #FLOW_WINDOW} seconds without a dot ends the flow.
  */
 public final class GameSimulation {
 
-    /** Length of one fixed simulation step in seconds. */
-    public static final float STEP_SECONDS = 1f / 60f;
+    /** Length of one simulation step in seconds. */
+    public static final float STEP = 1f / 120f;
 
-    /** Points awarded for a normal collectible. */
-    public static final int COLLECTIBLE_POINTS = 10;
-
-    /** Points awarded for an energy item. */
-    public static final int ENERGY_POINTS = 50;
-
-    /** Number of lives at the start of a game. */
     public static final int STARTING_LIVES = 3;
-
-    /** Points awarded for defeating a vulnerable enemy. */
-    public static final int ENEMY_POINTS = 200;
-
-    /** An extra life is awarded whenever the score crosses a multiple of this. */
-    public static final int EXTRA_LIFE_POINTS = 2000;
-
-    /** Upper bound for the number of lives. */
     public static final int MAX_LIVES = 5;
 
-    /** Duration of a SCATTER phase in seconds. */
-    public static final float SCATTER_SECONDS = 7f;
+    /** Highest flow level. */
+    public static final int MAX_FLOW = 4;
+    /** Dots in a row needed for each flow level. */
+    public static final int DOTS_PER_FLOW_LEVEL = 8;
+    /** Seconds without a dot after which the flow ends. */
+    public static final float FLOW_WINDOW = 0.55f;
+    /** Speed bonus per flow level, relative to the base speed. */
+    public static final float FLOW_SPEED_BONUS = 0.035f;
 
-    /** Duration of a CHASE phase in seconds. */
-    public static final float CHASE_SECONDS = 20f;
+    public static final float READY_SECONDS = 1.8f;
+    public static final float DYING_SECONDS = 1.6f;
+    /** The simulation halts this long after a chaser was eaten, to let the moment land. */
+    public static final float EAT_PAUSE_SECONDS = 0.35f;
+    public static final float GEM_SECONDS = 9f;
 
-    /** Player and enemy collide when their centers are closer than this. */
-    public static final float COLLISION_DISTANCE = 0.5f;
+    public static final int DOT_POINTS = 10;
+    public static final int ORB_POINTS = 50;
+    /** Points for the first, second, third and fourth chaser eaten on one orb. */
+    static final int[] CHAIN_POINTS = {250, 500, 1000, 2000};
+    public static final int EXTRA_LIFE_EVERY = 10000;
 
-    /** Length of the READY countdown at level start and after a lost life. */
-    public static final float READY_SECONDS = 2f;
+    /** Distance in tiles at which player and chaser touch. */
+    static final float TOUCH_DISTANCE = 0.62f;
+    static final float LEAVING_SPEED = 3.0f;
+    static final float EATEN_SPEED = 11f;
+    static final float TUNNEL_FACTOR = 0.55f;
+    static final float CHARGE_FACTOR = 1.3f;
+    static final int CHARGE_SIGHT = 9;
+    static final float RELEASE_AFTER_DEATH_FACTOR = 0.6f;
+    static final float PEN_REST_SECONDS = 0.5f;
 
-    /** Upper bound for a single frame delta to avoid huge catch-up bursts. */
-    private static final float MAX_FRAME_SECONDS = 0.25f;
-
-    private final TileMap tileMap;
-    private final GridPosition playerStart;
-    private final Set<GridPosition> remainingCollectibles;
-    private final Set<GridPosition> remainingEnergyItems;
-    private final Map<GridPosition, GridPosition> teleportLinks;
-    private final DifficultySettings settings;
-    private final List<EnemyActor> enemies = new ArrayList<>();
-
-    private PlayerActor player;
-    private EnemyState globalMode = EnemyState.SCATTER;
-    private float modeTimer;
-    private GameState state = GameState.READY;
-    private GameState stateBeforePause;
-    private float readyTimer = READY_SECONDS;
-    private int score;
-    private int lives;
-    private int nextExtraLifeScore;
-    private GridPosition lastPlayerPortal;
-    private float accumulator;
-    private GameEventListener eventListener = new GameEventListener() {
+    private static final Direction[] DECISION_ORDER = {
+        Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT
     };
+    private static final int UNREACHABLE = Integer.MAX_VALUE;
 
-    public GameSimulation(Level level) {
-        this(level, 0L);
-    }
+    private final Level level;
+    private final TileMap map;
+    private final Map<GridPosition, GridPosition> teleports;
+    private final DifficultySettings difficulty;
+    private final Random random;
+    private final Player player;
+    private final List<Enemy> enemies = new ArrayList<>();
+    private final Set<GridPosition> dots;
+    private final Set<GridPosition> orbs;
+    private final int totalDots;
+    private final boolean[][] tunnel;
+    private final Set<GridPosition> pen = new HashSet<>();
+    private final GridPosition penCenter;
+    private final GridPosition penExit;
+    private final int[][] distanceToPen;
+    private final int[][] distanceToExit;
+
+    private GameEventListener listener = new GameEventListener() { };
+    private GameState state = GameState.READY;
+    private GameState stateBeforePause = GameState.READY;
+    private float stateTime;
+    private float clock;
+    private float accumulator;
+    private int lives;
+    private int score;
+    private int nextExtraLife;
+    private int flowStreak;
+    private int flowLevel;
+    private float sinceDot = FLOW_WINDOW;
+    private int chain;
+    private int wave;
+    private float waveTime;
+    private boolean scattering = true;
+    private float pauseLeft;
+    private GridPosition gem;
+    private float gemLeft;
+    private int gemsShown;
+    private int round;
 
     /**
-     * Creates a simulation for the given level. The seed drives all
-     * enemy randomness (currently only the wanderer's target choice);
-     * equal seeds yield identical runs for identical inputs.
+     * @param seed  seed for the scared and roaming chasers' random choices
+     * @param lives lives at the start of the level
+     * @param score score carried over from the previous level
      */
-    public GameSimulation(Level level, long seed) {
-        this(level, seed, DifficultySettings.defaults(),
-                STARTING_LIVES, 0);
-    }
-
-    /**
-     * Creates a simulation for the given level with explicit balancing
-     * parameters and initial lives and score, so that both carry over
-     * from one level into the next.
-     */
-    public GameSimulation(Level level, long seed, DifficultySettings settings,
+    public GameSimulation(Level level, long seed, DifficultySettings difficulty,
                           int lives, int score) {
-        this(level.tileMap(), level.playerStart(), level.collectibles(),
-                level.energyItems(), level.teleportLinks(), settings);
-        this.lives = Math.max(1, Math.min(MAX_LIVES, lives));
-        this.score = Math.max(0, score);
-        this.nextExtraLifeScore =
-                (this.score / EXTRA_LIFE_POINTS + 1) * EXTRA_LIFE_POINTS;
-        Random random = new Random(seed);
-        EnemyType[] types = EnemyType.values();
+        this.level = level;
+        this.map = level.tileMap();
+        this.teleports = level.teleportLinks();
+        this.difficulty = difficulty;
+        this.random = new Random(seed);
+        this.player = new Player(level.playerStart());
+        this.dots = new HashSet<>(level.collectibles());
+        this.orbs = new HashSet<>(level.energyItems());
+        this.totalDots = dots.size();
+        this.lives = lives;
+        this.score = score;
+        this.nextExtraLife = (score / EXTRA_LIFE_EVERY + 1) * EXTRA_LIFE_EVERY;
+        this.tunnel = findTunnels();
+        GridPosition gate = findGate();
+        if (gate != null) {
+            penCenter = new GridPosition(gate.x(), gate.y() + 1);
+            penExit = new GridPosition(gate.x(), gate.y() - 1);
+            collectPen(penCenter);
+            distanceToPen = distances(penCenter);
+            distanceToExit = distances(penExit);
+        } else {
+            penCenter = null;
+            penExit = null;
+            distanceToPen = null;
+            distanceToExit = null;
+        }
         List<GridPosition> starts = level.enemyStarts();
         for (int i = 0; i < starts.size(); i++) {
-            enemies.add(new EnemyActor(types[i % types.length], starts.get(i),
-                    scatterCorner(i), random, globalMode, settings));
+            enemies.add(new Enemy(EnemyType.forIndex(i), i, starts.get(i)));
         }
+        startRound(false);
     }
 
-    /**
-     * Creates a sandbox simulation without any collectibles, mainly
-     * for movement tests. Such a simulation never reaches
-     * {@link GameState#LEVEL_COMPLETE}.
-     */
-    public GameSimulation(TileMap tileMap, GridPosition playerStart) {
-        this(tileMap, playerStart, Collections.emptySet(), Collections.emptySet());
+    public void setEventListener(GameEventListener eventListener) {
+        this.listener = eventListener != null ? eventListener : new GameEventListener() { };
     }
 
-    public GameSimulation(TileMap tileMap, GridPosition playerStart,
-                          Set<GridPosition> collectibles, Set<GridPosition> energyItems) {
-        this(tileMap, playerStart, collectibles, energyItems,
-                Collections.emptyMap(), DifficultySettings.defaults());
-    }
+    // ---------------------------------------------------------------- input
 
-    private GameSimulation(TileMap tileMap, GridPosition playerStart,
-                           Set<GridPosition> collectibles, Set<GridPosition> energyItems,
-                           Map<GridPosition, GridPosition> teleportLinks,
-                           DifficultySettings settings) {
-        this.tileMap = tileMap;
-        this.playerStart = playerStart;
-        this.remainingCollectibles = new HashSet<>(collectibles);
-        this.remainingEnergyItems = new HashSet<>(energyItems);
-        this.teleportLinks = teleportLinks;
-        this.settings = settings;
-        this.modeTimer = settings.scatterSeconds();
-        this.lives = STARTING_LIVES;
-        this.nextExtraLifeScore = EXTRA_LIFE_POINTS;
-        this.player = new PlayerActor(playerStart);
-    }
-
-    public PlayerActor player() {
-        return player;
-    }
-
-    /** @return all enemies of this simulation, ordered by their level digit */
-    public List<EnemyActor> enemies() {
-        return Collections.unmodifiableList(enemies);
-    }
-
-    /** @return the current global enemy mode (SCATTER or CHASE) */
-    public EnemyState globalMode() {
-        return globalMode;
-    }
-
-    public GameState state() {
-        return state;
-    }
-
-    /** Registers the listener that receives gameplay events (never null). */
-    public void setEventListener(GameEventListener listener) {
-        this.eventListener = listener != null ? listener : new GameEventListener() {
-        };
-    }
-
-    public int score() {
-        return score;
-    }
-
-    public int lives() {
-        return lives;
-    }
-
-    /** @return the normal collectibles that have not been collected yet */
-    public Set<GridPosition> remainingCollectibles() {
-        return Collections.unmodifiableSet(remainingCollectibles);
-    }
-
-    /** @return the energy items that have not been collected yet */
-    public Set<GridPosition> remainingEnergyItems() {
-        return Collections.unmodifiableSet(remainingEnergyItems);
-    }
-
-    /** @return remaining seconds of the READY countdown, or 0 outside of it */
-    public float readySecondsLeft() {
-        return state == GameState.READY ? Math.max(readyTimer, 0f) : 0f;
-    }
-
-    /**
-     * @return how far the render time has progressed into the next
-     *         fixed step (0..1), used to interpolate actor positions
-     *         between the last two simulation steps
-     */
-    public float interpolationAlpha() {
-        return accumulator / STEP_SECONDS;
-    }
-
-    /**
-     * Forwards a direction wish from the platform input to the player.
-     * Accepted while running and during the READY countdown.
-     */
+    /** Records a direction wish; ignored while no figure can move. */
     public void requestDirection(Direction direction) {
-        if (state.isActive()) {
-            player.requestDirection(direction);
+        if (state == GameState.READY || state == GameState.RUNNING) {
+            player.request(direction);
         }
     }
 
-    /** Halts the simulation. Only possible while running or ready. */
     public void pause() {
         if (state.isActive()) {
             stateBeforePause = state;
@@ -239,19 +169,12 @@ public final class GameSimulation {
         }
     }
 
-    /**
-     * Continues a paused simulation in the state it was paused in.
-     * The accumulator is kept frozen during the pause (it always holds
-     * less than one step), so there is neither a catch-up burst nor a
-     * jump of the interpolated positions.
-     */
     public void resume() {
         if (state == GameState.PAUSED) {
             state = stateBeforePause;
         }
     }
 
-    /** Switches between {@code RUNNING} and {@code PAUSED}. */
     public void togglePause() {
         if (state == GameState.PAUSED) {
             resume();
@@ -260,206 +183,720 @@ public final class GameSimulation {
         }
     }
 
-    /**
-     * Removes one life, e.g. after an enemy contact. The player and
-     * all enemies are reset to their start tiles; when the last life
-     * is lost the game ends.
-     */
-    public void loseLife() {
-        if (state.isTerminal()) {
-            return;
-        }
-        lives--;
-        eventListener.onPlayerHit();
-        if (lives <= 0) {
-            lives = 0;
-            state = GameState.GAME_OVER;
-            eventListener.onGameOver();
-        } else {
-            player = new PlayerActor(playerStart);
-            // Like a fresh start, the next life begins with a SCATTER
-            // phase; continuing an interrupted CHASE phase would let
-            // the enemies hunt the respawned player right away.
-            globalMode = EnemyState.SCATTER;
-            modeTimer = settings.scatterSeconds();
-            for (EnemyActor enemy : enemies) {
-                enemy.resetToStart(globalMode);
-            }
-            state = GameState.READY;
-            readyTimer = READY_SECONDS;
-        }
-    }
+    // ---------------------------------------------------------------- time
 
-    /**
-     * Consumes the given render frame time and executes as many whole
-     * fixed simulation steps as fit into it. Leftover time is carried
-     * over to the next call. While the game is paused or finished, no
-     * time is accumulated at all.
-     */
-    public void advance(float deltaSeconds) {
-        if (!state.isActive()) {
+    /** Advances the simulation by real time, in fixed steps. */
+    public void advance(float delta) {
+        if (state == GameState.PAUSED) {
             return;
         }
-        accumulator += Math.min(deltaSeconds, MAX_FRAME_SECONDS);
-        while (accumulator >= STEP_SECONDS && state.isActive()) {
+        accumulator += Math.min(delta, 0.25f);
+        while (accumulator >= STEP) {
+            accumulator -= STEP;
             step();
-            accumulator -= STEP_SECONDS;
         }
     }
 
-    /**
-     * Executes exactly one fixed simulation step. During the READY
-     * countdown the step only advances the countdown; it is a no-op
-     * while paused or finished.
-     */
+    /** Runs exactly one fixed step. */
     public void step() {
-        if (state == GameState.READY) {
-            readyTimer -= STEP_SECONDS;
-            if (readyTimer <= 1e-4f) {
-                readyTimer = 0f;
-                state = GameState.RUNNING;
-            }
+        if (state == GameState.PAUSED) {
             return;
         }
-        if (state != GameState.RUNNING) {
-            return;
+        stateTime += STEP;
+        clock += STEP;
+        switch (state) {
+            case READY:
+                player.applyWishOnly(map);
+                if (stateTime >= READY_SECONDS) {
+                    setState(GameState.RUNNING);
+                }
+                break;
+            case RUNNING:
+                if (pauseLeft > 0f) {
+                    pauseLeft -= STEP;
+                    break;
+                }
+                play();
+                break;
+            case DYING:
+                if (stateTime >= DYING_SECONDS) {
+                    lives--;
+                    if (lives <= 0) {
+                        setState(GameState.GAME_OVER);
+                        listener.onGameOver();
+                    } else {
+                        startRound(true);
+                    }
+                }
+                break;
+            default:
+                break;
         }
-        Direction travelDirection = player.currentDirection();
-        player.step(tileMap, STEP_SECONDS);
-        collectAt(player.tile());
-        if (state != GameState.RUNNING) {
-            return;
-        }
-        applyPlayerTeleport(travelDirection);
-        advanceGlobalMode();
-        stepEnemies();
-        handleCollisions();
     }
 
-    /**
-     * Moves the player through a teleport once it rests on a teleport
-     * tile center. The direction the player travelled in before the
-     * jump is re-requested so movement continues on the other side.
-     * The destination portal stays inactive until the player leaves it,
-     * preventing an immediate jump back.
-     */
-    private void applyPlayerTeleport(Direction travelDirection) {
+    private void play() {
+        sinceDot += STEP;
+        if (sinceDot > FLOW_WINDOW && flowStreak > 0) {
+            flowStreak = 0;
+            updateFlowLevel();
+        }
+        float speed = DifficultySettings.PLAYER_SPEED * (1f + FLOW_SPEED_BONUS * flowLevel);
+        player.step(map, teleports, speed, STEP);
+        eatAtPlayer();
+        if (dots.isEmpty()) {
+            setState(GameState.LEVEL_CLEAR);
+            listener.onLevelCleared();
+            return;
+        }
+        updateWaves();
+        for (Enemy enemy : enemies) {
+            moveEnemy(enemy);
+        }
+        checkTouches();
+        if (gem != null) {
+            gemLeft -= STEP;
+            if (gemLeft <= 0f) {
+                gem = null;
+            }
+        }
+    }
+
+    private void setState(GameState newState) {
+        state = newState;
+        stateTime = 0f;
+    }
+
+    private void startRound(boolean afterDeath) {
+        round++;
+        player.reset(level.playerStart());
+        int inPen = 0;
+        float interval = difficulty.releaseInterval()
+                * (afterDeath ? RELEASE_AFTER_DEATH_FACTOR : 1f);
+        for (Enemy enemy : enemies) {
+            if (pen.contains(enemy.start())) {
+                inPen++;
+                enemy.placeAtStart(Enemy.Mode.IN_PEN, interval * inPen);
+            } else {
+                enemy.placeAtStart(Enemy.Mode.ACTIVE, 0f);
+                chooseNextTile(enemy, enemy.start());
+            }
+        }
+        wave = 0;
+        waveTime = 0f;
+        scattering = difficulty.scatterSeconds(0) > 0f;
+        flowStreak = 0;
+        flowLevel = 0;
+        sinceDot = FLOW_WINDOW;
+        pauseLeft = 0f;
+        gem = null;
+        accumulator = 0f;
+        setState(GameState.READY);
+        listener.onReady();
+    }
+
+    // ---------------------------------------------------------------- eating
+
+    private void eatAtPlayer() {
         GridPosition tile = player.tile();
-        GridPosition destination = teleportLinks.get(tile);
-        if (destination == null) {
-            lastPlayerPortal = null;
-            return;
-        }
-        if (tile.equals(lastPlayerPortal) || !player.atTileCenter()) {
-            return;
-        }
-        player.teleportTo(destination);
-        lastPlayerPortal = destination;
-        if (travelDirection != null) {
-            player.requestDirection(travelDirection);
+        if (dots.remove(tile)) {
+            if (sinceDot <= FLOW_WINDOW) {
+                flowStreak++;
+            } else {
+                flowStreak = 1;
+            }
+            sinceDot = 0f;
+            updateFlowLevel();
+            int points = DOT_POINTS * (1 + flowLevel);
+            addScore(points);
+            listener.onDotEaten(tile.x(), tile.y(), flowLevel, points);
+            maybeShowGem();
+        } else if (orbs.remove(tile)) {
+            sinceDot = 0f;
+            addScore(ORB_POINTS);
+            chain = 0;
+            for (Enemy enemy : enemies) {
+                if (enemy.mode != Enemy.Mode.EATEN) {
+                    enemy.scaredLeft = difficulty.scaredSeconds();
+                    if (enemy.mode == Enemy.Mode.ACTIVE) {
+                        enemy.reverseRequested = true;
+                        enemy.charging = false;
+                    }
+                }
+            }
+            listener.onOrbEaten(tile.x(), tile.y());
+        } else if (gem != null && gem.equals(tile)) {
+            int points = gemPoints();
+            addScore(points);
+            listener.onGemEaten(tile.x(), tile.y(), points);
+            gem = null;
         }
     }
 
-    private void advanceGlobalMode() {
-        modeTimer -= STEP_SECONDS;
-        if (modeTimer <= 0f) {
-            globalMode = globalMode == EnemyState.SCATTER
-                    ? EnemyState.CHASE : EnemyState.SCATTER;
-            modeTimer = globalMode == EnemyState.SCATTER
-                    ? settings.scatterSeconds() : settings.chaseSeconds();
-            for (EnemyActor enemy : enemies) {
-                enemy.applyMode(globalMode);
+    private void updateFlowLevel() {
+        int newLevel = Math.min(MAX_FLOW, flowStreak / DOTS_PER_FLOW_LEVEL);
+        if (newLevel != flowLevel) {
+            flowLevel = newLevel;
+            listener.onFlowLevelChanged(flowLevel);
+        }
+    }
+
+    private void maybeShowGem() {
+        int eaten = totalDots - dots.size();
+        float[] thresholds = {0.35f, 0.75f};
+        if (gemsShown < thresholds.length && eaten >= totalDots * thresholds[gemsShown]) {
+            gemsShown++;
+            gem = level.playerStart();
+            gemLeft = GEM_SECONDS;
+            listener.onGemAppeared(gem.x(), gem.y());
+        }
+    }
+
+    /** @return the points for the bonus gem in this level */
+    public int gemPoints() {
+        return 300 + 200 * (difficulty.level() - 1);
+    }
+
+    private void addScore(int points) {
+        score += points;
+        while (score >= nextExtraLife) {
+            nextExtraLife += EXTRA_LIFE_EVERY;
+            if (lives < MAX_LIVES) {
+                lives++;
+                listener.onExtraLife();
             }
         }
     }
 
-    private void stepEnemies() {
-        GridPosition playerTile = player.tile();
-        GridPosition referenceTile = enemies.isEmpty()
-                ? playerTile : enemies.get(0).tile();
-        for (EnemyActor enemy : enemies) {
-            enemy.step(tileMap, STEP_SECONDS, globalMode,
-                    playerTile, player.currentDirection(), referenceTile);
-        }
-    }
-
-    private void handleCollisions() {
-        for (EnemyActor enemy : enemies) {
-            float dx = enemy.x() - player.x();
-            float dy = enemy.y() - player.y();
-            if (dx * dx + dy * dy >= COLLISION_DISTANCE * COLLISION_DISTANCE) {
+    private void checkTouches() {
+        for (Enemy enemy : enemies) {
+            float dx = enemy.x - player.x();
+            float dy = enemy.y - player.y();
+            if (dx * dx + dy * dy > TOUCH_DISTANCE * TOUCH_DISTANCE) {
                 continue;
             }
-            if (enemy.state() == EnemyState.VULNERABLE) {
-                enemy.defeat();
-                awardPoints(ENEMY_POINTS);
-                eventListener.onEnemyDefeated();
-            } else if (enemy.state().isDangerous()) {
-                loseLife();
+            if (enemy.isScared()) {
+                int points = CHAIN_POINTS[Math.min(chain, CHAIN_POINTS.length - 1)];
+                chain++;
+                addScore(points);
+                enemy.mode = Enemy.Mode.EATEN;
+                enemy.scaredLeft = 0f;
+                enemy.charging = false;
+                pauseLeft = EAT_PAUSE_SECONDS;
+                listener.onEnemyEaten(enemy.x, enemy.y, enemy.type(), points);
+            } else if (enemy.isDangerous()) {
+                setState(GameState.DYING);
+                listener.onPlayerCaught(player.x(), player.y());
                 return;
             }
         }
     }
 
-    private void collectAt(GridPosition tile) {
-        if (remainingCollectibles.remove(tile)) {
-            awardPoints(COLLECTIBLE_POINTS);
-            eventListener.onCollectiblePicked();
-            if (remainingCollectibles.isEmpty()) {
-                state = GameState.LEVEL_COMPLETE;
-                eventListener.onLevelComplete();
+    // ---------------------------------------------------------------- chasers
+
+    private void updateWaves() {
+        for (Enemy enemy : enemies) {
+            if (enemy.scaredLeft > 0f) {
+                enemy.scaredLeft = Math.max(0f, enemy.scaredLeft - STEP);
             }
         }
-        if (remainingEnergyItems.remove(tile)) {
-            awardPoints(ENERGY_POINTS);
-            eventListener.onEnergyPicked();
-            for (EnemyActor enemy : enemies) {
-                enemy.makeVulnerable();
+        if (anyScared()) {
+            return;
+        }
+        waveTime += STEP;
+        float scatter = difficulty.scatterSeconds(wave);
+        boolean shouldScatter = scatter > 0f && waveTime < scatter;
+        if (scatter > 0f && waveTime >= scatter + difficulty.chaseSeconds()) {
+            wave++;
+            waveTime = 0f;
+            shouldScatter = difficulty.scatterSeconds(wave) > 0f;
+        }
+        if (shouldScatter != scattering) {
+            scattering = shouldScatter;
+            for (Enemy enemy : enemies) {
+                if (enemy.mode == Enemy.Mode.ACTIVE) {
+                    enemy.reverseRequested = true;
+                }
             }
         }
     }
 
-    /**
-     * Adds points to the score and grants one extra life (up to
-     * {@link #MAX_LIVES}) whenever the score crosses a multiple of
-     * {@link #EXTRA_LIFE_POINTS}.
-     */
-    private void awardPoints(int points) {
-        score += points;
-        while (score >= nextExtraLifeScore) {
-            nextExtraLifeScore += EXTRA_LIFE_POINTS;
-            if (lives < MAX_LIVES) {
-                lives++;
+    private boolean anyScared() {
+        for (Enemy enemy : enemies) {
+            if (enemy.isScared()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void moveEnemy(Enemy enemy) {
+        enemy.previousX = enemy.x;
+        enemy.previousY = enemy.y;
+        if (enemy.mode == Enemy.Mode.IN_PEN) {
+            enemy.releaseIn -= STEP;
+            if (enemy.releaseIn <= 0f) {
+                enemy.mode = Enemy.Mode.LEAVING;
+                chooseNextTile(enemy, enemy.tile());
+            }
+            return;
+        }
+        if (enemy.reverseRequested) {
+            enemy.reverseRequested = false;
+            if (enemy.mode == Enemy.Mode.ACTIVE) {
+                Direction back = enemy.direction.opposite();
+                int fromX = enemy.targetTileX - enemy.direction.dx();
+                int fromY = enemy.targetTileY - enemy.direction.dy();
+                if (map.isWalkable(fromX, fromY)) {
+                    enemy.direction = back;
+                    enemy.targetTileX = fromX;
+                    enemy.targetTileY = fromY;
+                }
+            }
+        }
+        float remaining = speedOf(enemy) * STEP;
+        for (int guard = 0; guard < 4 && remaining > 0f; guard++) {
+            float dx = enemy.targetTileX - enemy.x;
+            float dy = enemy.targetTileY - enemy.y;
+            float distance = Math.abs(dx) + Math.abs(dy);
+            if (remaining < distance) {
+                enemy.x += Math.signum(dx) * Math.min(remaining, Math.abs(dx));
+                enemy.y += Math.signum(dy) * Math.min(remaining, Math.abs(dy));
+                break;
+            }
+            enemy.x = enemy.targetTileX;
+            enemy.y = enemy.targetTileY;
+            remaining -= distance;
+            if (!arriveAtCenter(enemy)) {
+                break;
             }
         }
     }
 
+    private float speedOf(Enemy enemy) {
+        switch (enemy.mode) {
+            case LEAVING:
+                return enemy.isScared() ? difficulty.scaredSpeed() : LEAVING_SPEED;
+            case EATEN:
+                return EATEN_SPEED;
+            case IN_PEN:
+                return 0f;
+            default:
+                float speed;
+                if (enemy.isScared()) {
+                    speed = difficulty.scaredSpeed();
+                } else if (enemy.charging) {
+                    speed = difficulty.enemySpeed() * CHARGE_FACTOR;
+                } else {
+                    speed = difficulty.enemySpeed();
+                }
+                GridPosition tile = enemy.tile();
+                if (map.contains(tile.x(), tile.y()) && tunnel[tile.y()][tile.x()]) {
+                    speed *= TUNNEL_FACTOR;
+                }
+                return speed;
+        }
+    }
+
     /**
-     * Home corner for the enemy with the given index during SCATTER:
-     * the walkable tile closest to one of the four map corners
-     * (top-right, top-left, bottom-right, bottom-left).
+     * Called when a chaser reaches a tile center: handles teleports, pen
+     * entry and exit, and picks the next tile.
+     *
+     * @return whether the chaser keeps moving in this step
      */
-    private GridPosition scatterCorner(int index) {
-        int[][] corners = {
-                {tileMap.width() - 1, 0},
-                {0, 0},
-                {tileMap.width() - 1, tileMap.height() - 1},
-                {0, tileMap.height() - 1}};
-        int[] corner = corners[index % corners.length];
-        GridPosition best = playerStart;
-        int bestDistance = Integer.MAX_VALUE;
-        for (int y = 0; y < tileMap.height(); y++) {
-            for (int x = 0; x < tileMap.width(); x++) {
-                if (!tileMap.isWalkable(x, y)) {
-                    continue;
-                }
-                int distance = Math.abs(x - corner[0]) + Math.abs(y - corner[1]);
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    best = new GridPosition(x, y);
-                }
+    private boolean arriveAtCenter(Enemy enemy) {
+        GridPosition tile = enemy.tile();
+        GridPosition linked = teleports.get(tile);
+        if (linked != null && map.tileAt(tile.x(), tile.y()) == TileType.TELEPORT
+                && !map.isWalkable(tile.x() + enemy.direction.dx(),
+                        tile.y() + enemy.direction.dy())) {
+            enemy.x = linked.x();
+            enemy.y = linked.y();
+            enemy.previousX = enemy.x;
+            enemy.previousY = enemy.y;
+            tile = linked;
+        }
+        if (enemy.mode == Enemy.Mode.LEAVING && tile.equals(penExit)) {
+            enemy.mode = Enemy.Mode.ACTIVE;
+            enemy.direction = random.nextBoolean() ? Direction.LEFT : Direction.RIGHT;
+        } else if (enemy.mode == Enemy.Mode.EATEN && tile.equals(penCenter)) {
+            enemy.mode = Enemy.Mode.IN_PEN;
+            enemy.releaseIn = PEN_REST_SECONDS;
+            enemy.scaredLeft = 0f;
+            return false;
+        } else if (enemy.mode == Enemy.Mode.EATEN && penCenter == null) {
+            enemy.mode = Enemy.Mode.ACTIVE;
+        }
+        chooseNextTile(enemy, tile);
+        return true;
+    }
+
+    private void chooseNextTile(Enemy enemy, GridPosition tile) {
+        List<Direction> options = new ArrayList<>(4);
+        for (Direction direction : DECISION_ORDER) {
+            if (enemy.direction != null && direction == enemy.direction.opposite()
+                    && enemy.mode == Enemy.Mode.ACTIVE) {
+                continue;
+            }
+            if (canEnter(enemy, tile.x() + direction.dx(), tile.y() + direction.dy())) {
+                options.add(direction);
+            }
+        }
+        if (options.isEmpty()) {
+            Direction back = enemy.direction != null ? enemy.direction.opposite() : Direction.UP;
+            if (canEnter(enemy, tile.x() + back.dx(), tile.y() + back.dy())) {
+                options.add(back);
+            } else {
+                return;
+            }
+        }
+        Direction chosen;
+        if (enemy.mode == Enemy.Mode.LEAVING) {
+            chosen = byDistanceField(options, tile, distanceToExit);
+        } else if (enemy.mode == Enemy.Mode.EATEN) {
+            chosen = byDistanceField(options, tile, distanceToPen);
+        } else if (enemy.isScared()) {
+            chosen = options.get(random.nextInt(options.size()));
+        } else {
+            enemy.charging = enemy.type() == EnemyType.DRIFTER && !scattering
+                    && seesPlayer(tile);
+            if (enemy.type() == EnemyType.DRIFTER && !enemy.charging) {
+                chosen = options.get(random.nextInt(options.size()));
+            } else {
+                float[] target = targetOf(enemy);
+                chosen = byTarget(options, tile, target[0], target[1]);
+            }
+        }
+        enemy.direction = chosen;
+        enemy.targetTileX = tile.x() + chosen.dx();
+        enemy.targetTileY = tile.y() + chosen.dy();
+    }
+
+    private boolean canEnter(Enemy enemy, int x, int y) {
+        if (enemy.mode == Enemy.Mode.ACTIVE) {
+            return map.isWalkable(x, y);
+        }
+        return map.isPassableForEnemy(x, y);
+    }
+
+    private Direction byDistanceField(List<Direction> options, GridPosition tile, int[][] field) {
+        Direction best = options.get(0);
+        int bestDistance = UNREACHABLE;
+        if (field == null) {
+            return best;
+        }
+        for (Direction direction : options) {
+            int d = field[tile.y() + direction.dy()][tile.x() + direction.dx()];
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = direction;
             }
         }
         return best;
+    }
+
+    private static Direction byTarget(List<Direction> options, GridPosition tile,
+                                      float targetX, float targetY) {
+        Direction best = options.get(0);
+        float bestDistance = Float.MAX_VALUE;
+        for (Direction direction : options) {
+            float dx = tile.x() + direction.dx() - targetX;
+            float dy = tile.y() + direction.dy() - targetY;
+            float d = dx * dx + dy * dy;
+            if (d < bestDistance - 1e-4f) {
+                bestDistance = d;
+                best = direction;
+            }
+        }
+        return best;
+    }
+
+    /** @return the tile the chaser aims for in its current phase */
+    private float[] targetOf(Enemy enemy) {
+        if (scattering) {
+            return new float[] {enemy.type().scatterTargetX(map.width()),
+                enemy.type().scatterTargetY(map.height())};
+        }
+        GridPosition playerTile = player.tile();
+        switch (enemy.type()) {
+            case DART: {
+                GridPosition ahead = junctionAhead(playerTile, player.direction());
+                return new float[] {ahead.x(), ahead.y()};
+            }
+            case PINCER: {
+                Enemy partner = nearestOtherHunter(enemy, playerTile);
+                if (partner == null) {
+                    return new float[] {playerTile.x(), playerTile.y()};
+                }
+                return new float[] {2f * playerTile.x() - partner.x,
+                    2f * playerTile.y() - partner.y};
+            }
+            default:
+                return new float[] {playerTile.x(), playerTile.y()};
+        }
+    }
+
+    /** @return the first junction (or wall) along the given direction, at most 7 tiles ahead */
+    private GridPosition junctionAhead(GridPosition from, Direction direction) {
+        if (direction == null) {
+            return from;
+        }
+        int x = from.x();
+        int y = from.y();
+        for (int i = 0; i < 7; i++) {
+            if (!map.isWalkable(x + direction.dx(), y + direction.dy())) {
+                break;
+            }
+            x += direction.dx();
+            y += direction.dy();
+            if (exits(x, y) >= 3) {
+                break;
+            }
+        }
+        return new GridPosition(x, y);
+    }
+
+    private int exits(int x, int y) {
+        int count = 0;
+        for (Direction direction : Direction.values()) {
+            if (map.isWalkable(x + direction.dx(), y + direction.dy())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private Enemy nearestOtherHunter(Enemy self, GridPosition playerTile) {
+        Enemy best = null;
+        float bestDistance = Float.MAX_VALUE;
+        for (Enemy other : enemies) {
+            if (other == self || other.mode != Enemy.Mode.ACTIVE || other.isScared()) {
+                continue;
+            }
+            float dx = other.x - playerTile.x();
+            float dy = other.y - playerTile.y();
+            float d = dx * dx + dy * dy;
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = other;
+            }
+        }
+        return best;
+    }
+
+    /** @return whether the player is in a straight, open line from the tile, close enough */
+    private boolean seesPlayer(GridPosition from) {
+        GridPosition target = player.tile();
+        if (from.x() != target.x() && from.y() != target.y()) {
+            return false;
+        }
+        int dx = Integer.signum(target.x() - from.x());
+        int dy = Integer.signum(target.y() - from.y());
+        int length = Math.abs(target.x() - from.x()) + Math.abs(target.y() - from.y());
+        if (length > CHARGE_SIGHT) {
+            return false;
+        }
+        for (int i = 1; i < length; i++) {
+            if (!map.isWalkable(from.x() + dx * i, from.y() + dy * i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- level analysis
+
+    private GridPosition findGate() {
+        for (int y = 0; y < map.height(); y++) {
+            for (int x = 0; x < map.width(); x++) {
+                if (map.tileAt(x, y) == TileType.GATE) {
+                    return new GridPosition(x, y);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Collects the floor tiles reachable from the pen center without passing the gate. */
+    private void collectPen(GridPosition center) {
+        ArrayDeque<GridPosition> queue = new ArrayDeque<>();
+        if (!map.isWalkable(center.x(), center.y())) {
+            return;
+        }
+        queue.add(center);
+        pen.add(center);
+        while (!queue.isEmpty()) {
+            GridPosition tile = queue.remove();
+            for (Direction direction : Direction.values()) {
+                GridPosition next = new GridPosition(tile.x() + direction.dx(),
+                        tile.y() + direction.dy());
+                if (map.isWalkable(next.x(), next.y()) && pen.add(next)) {
+                    queue.add(next);
+                }
+            }
+            if (pen.size() > 40) {
+                // Not a closed pen: the gate leads into the open maze.
+                pen.clear();
+                return;
+            }
+        }
+    }
+
+    /** Breadth-first distances for chasers (gate included) to the given tile. */
+    private int[][] distances(GridPosition target) {
+        int[][] field = new int[map.height()][map.width()];
+        for (int[] row : field) {
+            Arrays.fill(row, UNREACHABLE);
+        }
+        ArrayDeque<GridPosition> queue = new ArrayDeque<>();
+        field[target.y()][target.x()] = 0;
+        queue.add(target);
+        while (!queue.isEmpty()) {
+            GridPosition tile = queue.remove();
+            int next = field[tile.y()][tile.x()] + 1;
+            List<GridPosition> neighbours = new ArrayList<>(5);
+            for (Direction direction : Direction.values()) {
+                neighbours.add(new GridPosition(tile.x() + direction.dx(),
+                        tile.y() + direction.dy()));
+            }
+            GridPosition linked = teleports.get(tile);
+            if (linked != null) {
+                neighbours.add(linked);
+            }
+            for (GridPosition n : neighbours) {
+                if (map.isPassableForEnemy(n.x(), n.y()) && field[n.y()][n.x()] > next) {
+                    field[n.y()][n.x()] = next;
+                    queue.add(n);
+                }
+            }
+        }
+        return field;
+    }
+
+    private boolean[][] findTunnels() {
+        boolean[][] result = new boolean[map.height()][map.width()];
+        for (GridPosition end : teleports.keySet()) {
+            for (Direction direction : Direction.values()) {
+                int x = end.x();
+                int y = end.y();
+                for (int i = 0; i < 4 && map.isWalkable(x, y); i++) {
+                    result[y][x] = true;
+                    x += direction.dx();
+                    y += direction.dy();
+                    if (exits(x, y) > 2) {
+                        break;
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    // ---------------------------------------------------------------- read access
+
+    public GameState state() {
+        return state;
+    }
+
+    /** @return seconds spent in the current state */
+    public float stateTime() {
+        return stateTime;
+    }
+
+    /** @return seconds of simulated time, for animations */
+    public float clock() {
+        return clock;
+    }
+
+    /** @return progress into the next fixed step (0..1), for smooth rendering */
+    public float alpha() {
+        return accumulator / STEP;
+    }
+
+    public Level level() {
+        return level;
+    }
+
+    public DifficultySettings difficulty() {
+        return difficulty;
+    }
+
+    public Player player() {
+        return player;
+    }
+
+    public List<Enemy> enemies() {
+        return Collections.unmodifiableList(enemies);
+    }
+
+    public Set<GridPosition> dots() {
+        return Collections.unmodifiableSet(dots);
+    }
+
+    public Set<GridPosition> orbs() {
+        return Collections.unmodifiableSet(orbs);
+    }
+
+    public int totalDots() {
+        return totalDots;
+    }
+
+    /** @return the bonus gem's tile, or null if none is shown */
+    public GridPosition gem() {
+        return gem;
+    }
+
+    public float gemLeft() {
+        return gemLeft;
+    }
+
+    public int lives() {
+        return lives;
+    }
+
+    public int score() {
+        return score;
+    }
+
+    public int flowLevel() {
+        return flowLevel;
+    }
+
+    /** @return progress towards the next flow level (0..1), 1 at the top level */
+    public float flowProgress() {
+        if (flowLevel >= MAX_FLOW) {
+            return 1f;
+        }
+        return (flowStreak % DOTS_PER_FLOW_LEVEL) / (float) DOTS_PER_FLOW_LEVEL;
+    }
+
+    /** @return whether the chasers are scattering to their corners */
+    public boolean isScattering() {
+        return scattering;
+    }
+
+    /** @return whether the game halts briefly after a chaser was eaten */
+    public boolean isEatPause() {
+        return pauseLeft > 0f;
+    }
+
+    /** @return 1 for the first try at this level, 2 after the first lost life, ... */
+    public int round() {
+        return round;
+    }
+
+    /**
+     * @return the tile on which short messages ("LOS!") are centered: just
+     *         below the pen, or the player's start without a pen
+     */
+    public GridPosition messageTile() {
+        if (penCenter == null) {
+            return level.playerStart();
+        }
+        return new GridPosition(penCenter.x(), penCenter.y() + 2);
+    }
+
+    /** @return the pen's tiles (empty if the level has no pen) */
+    public Set<GridPosition> pen() {
+        return Collections.unmodifiableSet(pen);
     }
 }

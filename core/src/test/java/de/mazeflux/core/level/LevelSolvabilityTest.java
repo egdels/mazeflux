@@ -51,7 +51,7 @@ class LevelSolvabilityTest {
             Level level = parser.parse(text);
             String name = file.getFileName().toString();
 
-            Set<GridPosition> reachable = reachableFrom(level, level.playerStart());
+            Set<GridPosition> reachable = reachableFrom(level, level.playerStart(), false);
             for (GridPosition collectible : level.collectibles()) {
                 assertTrue(reachable.contains(collectible),
                         name + ": collectible not reachable at " + collectible);
@@ -60,8 +60,10 @@ class LevelSolvabilityTest {
                 assertTrue(reachable.contains(energy),
                         name + ": energy item not reachable at " + energy);
             }
+            // Chasers may pass their pen's gate, the player may not.
+            Set<GridPosition> forChasers = reachableFrom(level, level.playerStart(), true);
             for (GridPosition enemyStart : level.enemyStarts()) {
-                assertTrue(reachable.contains(enemyStart),
+                assertTrue(forChasers.contains(enemyStart),
                         name + ": enemy start not connected at " + enemyStart);
             }
 
@@ -93,7 +95,8 @@ class LevelSolvabilityTest {
     }
 
     /** Flood fill over walkable tiles, following teleport links. */
-    private static Set<GridPosition> reachableFrom(Level level, GridPosition start) {
+    private static Set<GridPosition> reachableFrom(Level level, GridPosition start,
+                                                  boolean chaser) {
         Set<GridPosition> visited = new HashSet<>();
         Deque<GridPosition> queue = new ArrayDeque<>();
         queue.add(start);
@@ -109,7 +112,9 @@ class LevelSolvabilityTest {
                 int nx = current.x() + step[0];
                 int ny = current.y() + step[1];
                 GridPosition next = new GridPosition(nx, ny);
-                if (level.tileMap().isWalkable(nx, ny) && visited.add(next)) {
+                boolean open = chaser ? level.tileMap().isPassableForEnemy(nx, ny)
+                        : level.tileMap().isWalkable(nx, ny);
+                if (open && visited.add(next)) {
                     queue.add(next);
                 }
             }

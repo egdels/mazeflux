@@ -1,15 +1,18 @@
 package de.mazeflux.core.audio;
 
-/**
- * Plays sound effects. Screens and the game loop only depend on this
- * interface so that headless tests can run without an audio backend.
- */
+/** Plays the game's sound effects. */
 public interface SoundPlayer {
 
-    /** Player that ignores all effects, used by headless tests. */
-    SoundPlayer NO_OP = effect -> {
+    SoundPlayer NO_OP = (effect, pitch, volume) -> {
     };
 
-    /** Plays the given effect if sound is currently enabled. */
-    void play(SoundEffect effect);
+    /**
+     * @param pitch  playback speed factor (1 = as recorded, 2 = an octave higher)
+     * @param volume 0..1
+     */
+    void play(SoundEffect effect, float pitch, float volume);
+
+    default void play(SoundEffect effect) {
+        play(effect, 1f, 1f);
+    }
 }

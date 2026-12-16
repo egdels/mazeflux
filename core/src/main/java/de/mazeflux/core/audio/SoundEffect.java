@@ -1,17 +1,23 @@
 package de.mazeflux.core.audio;
 
 /**
- * Session 6: all sound effects of the game. Each effect maps to a
- * self-created WAV file in {@code assets/sounds/}.
+ * All sound effects. Each maps to a WAV file in {@code assets/sounds/},
+ * synthesised by {@code tools/sfxgen.py}.
  */
 public enum SoundEffect {
 
-    COLLECT("sounds/collect.wav"),
-    ENERGY("sounds/energy.wav"),
-    ENEMY_DOWN("sounds/enemy_down.wav"),
-    PLAYER_HIT("sounds/player_hit.wav"),
-    LEVEL_COMPLETE("sounds/level_complete.wav"),
-    MENU_CONFIRM("sounds/menu_confirm.wav");
+    DOT("sounds/dot.wav"),
+    ORB("sounds/orb.wav"),
+    EAT_ENEMY("sounds/eat_enemy.wav"),
+    CAUGHT("sounds/caught.wav"),
+    LEVEL_CLEAR("sounds/level_clear.wav"),
+    READY("sounds/ready.wav"),
+    GEM("sounds/gem.wav"),
+    GEM_APPEARS("sounds/gem_appears.wav"),
+    EXTRA_LIFE("sounds/extra_life.wav"),
+    FLOW_UP("sounds/flow_up.wav"),
+    GAME_OVER("sounds/game_over.wav"),
+    MENU("sounds/menu.wav");
 
     private final String assetPath;
 

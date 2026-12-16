@@ -8,66 +8,69 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import de.mazeflux.core.MazeFluxGame;
 import de.mazeflux.core.audio.SoundEffect;
 import de.mazeflux.core.haptics.HapticEffect;
 import de.mazeflux.core.input.KeyboardController;
-import de.mazeflux.core.input.SwipeDirectionListener;
+import de.mazeflux.core.input.SwipeInput;
 import de.mazeflux.core.level.Level;
 import de.mazeflux.core.level.LevelParser;
-import de.mazeflux.core.render.HudRenderer;
-import de.mazeflux.core.render.LevelRenderer;
+import de.mazeflux.core.render.Brush;
+import de.mazeflux.core.render.Effects;
+import de.mazeflux.core.render.Hud;
+import de.mazeflux.core.render.Palette;
 import de.mazeflux.core.render.SafeInsets;
+import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.render.UiScale;
+import de.mazeflux.core.render.WorldRenderer;
+import de.mazeflux.core.sim.AutoPlayer;
 import de.mazeflux.core.sim.DifficultySettings;
 import de.mazeflux.core.sim.Direction;
+import de.mazeflux.core.sim.EnemyType;
 import de.mazeflux.core.sim.GameEventListener;
 import de.mazeflux.core.sim.GameSimulation;
 import de.mazeflux.core.sim.GameState;
 
 /**
- * Session 6: the actual gameplay, previously the whole application.
- * Completing a level advances to the next one (score and lives carry
- * over) and unlocks it in the local progress; per-level
- * {@link DifficultySettings} make later levels harder. After a game
- * over the score is submitted to the local highscore list and the
- * menu action restarts the current level with a fresh score. The game
- * can be paused via P, Space or the dedicated pause button in the
- * HUD. Escape or the Android back key first pause the game; pressed
- * again while paused they end the run and lead back to the main menu.
- * After a finished level or a game over, a short delay prevents a tap
- * meant for the game from skipping the result overlay.
+ * The game itself. A run goes from level to level on its own; after
+ * the tenth maze the mazes repeat with the difficulty still rising.
+ * Back (or Escape) pauses first and leaves to the menu when pressed
+ * again; after a game over a tap starts the level again.
  */
 public final class GameScreen extends ScreenAdapter {
 
-    /** Dark network-blue background behind the maze. */
-    private static final Color BACKGROUND = new Color(0.04f, 0.06f, 0.12f, 1f);
-
-    /** Taps and keys only continue after a result overlay was visible this long. */
-    static final float CONTINUE_DELAY_SECONDS = 0.6f;
+    /** Taps only continue after the game-over message was visible this long. */
+    static final float CONTINUE_DELAY_SECONDS = 0.8f;
+    /** How long "GESCHAFFT!" is shown before the next level starts. */
+    static final float CLEAR_SECONDS = 2.2f;
 
     /** What the back key does in a given state. */
     enum BackAction {
-        /** Pause the running game. */
         PAUSE,
-        /** End the run and return to the main menu. */
         LEAVE
     }
 
     private final MazeFluxGame game;
-
-    private Level level;
     private int levelNumber;
+    private Level level;
     private GameSimulation simulation;
-    private LevelRenderer levelRenderer;
-    private HudRenderer hudRenderer;
+    private SpriteBatch batch;
+    private Brush brush;
+    private Effects effects;
+    private WorldRenderer world;
+    private Hud hud;
+    private Hud.Layout layout;
+    private float time;
     private boolean scoreSubmitted;
-    private boolean newBestScore;
-    private GameState shownState;
-    private float stateSeconds;
+    private boolean newBest;
+    private int bestAtStart;
+    private boolean burstShown;
+    private float trailTimer;
+    private AutoPlayer autoPlayer;
 
     public GameScreen(MazeFluxGame game, int startLevel) {
         this.game = game;
@@ -76,58 +79,65 @@ public final class GameScreen extends ScreenAdapter {
 
     @Override
     public void show() {
-        levelRenderer = new LevelRenderer();
-        hudRenderer = new HudRenderer();
+        batch = new SpriteBatch();
+        brush = new Brush(batch, game.art());
+        effects = new Effects();
+        world = new WorldRenderer(brush, effects);
+        hud = new Hud(brush);
+        autoPlayer = game.autoPlayer();
+        List<Integer> scores = game.highscores().highscores();
+        bestAtStart = scores.isEmpty() ? 0 : scores.get(0);
         startLevel(levelNumber, GameSimulation.STARTING_LIVES, 0);
         Gdx.input.setInputProcessor(new InputMultiplexer(
-                new BackToMenuHandler(),
-                new KeyboardController(this::requestDirection, this::onMenuAction),
-                SwipeDirectionListener.newDetector(
-                        this::requestDirection, this::onTap)));
+                new BackHandler(),
+                new KeyboardController(this::requestDirection, this::onMenuKey),
+                new SwipeInput(this::requestDirection, this::onTap)));
     }
 
-    /** Forwards direction wishes to the current simulation instance. */
+    /** @return the running simulation, for automated trial runs */
+    public GameSimulation simulation() {
+        return simulation;
+    }
+
     private void requestDirection(Direction direction) {
+        if (simulation.state() == GameState.PAUSED) {
+            simulation.resume();
+        }
         simulation.requestDirection(direction);
     }
 
-    /**
-     * Handles taps: after a completed level or a game over any tap
-     * continues (after a short delay), while paused any tap resumes,
-     * otherwise only a tap on the dedicated pause button pauses.
-     * Swipes elsewhere can no longer accidentally pause the game.
-     */
-    private boolean onTap(float x, float y) {
-        switch (simulation.state()) {
-            case LEVEL_COMPLETE:
-            case GAME_OVER:
-            case PAUSED:
-                onMenuAction();
-                return true;
-            default:
-                float height = Gdx.graphics.getHeight();
-                if (HudRenderer.pauseButtonBounds(Gdx.graphics.getWidth(), height,
-                        UiScale.factor(), SafeInsets.current()).contains(x, height - y)) {
-                    simulation.togglePause();
-                    return true;
-                }
-                return false;
+    private void onTap(float x, float y) {
+        float height = Gdx.graphics.getHeight();
+        if (layout != null && layout.pauseButton.contains(x, height - y)
+                && (simulation.state().isActive() || simulation.state() == GameState.PAUSED)) {
+            simulation.togglePause();
+            return;
+        }
+        continueAfterMessage();
+    }
+
+    private void onMenuKey() {
+        if (simulation.state().isActive() || simulation.state() == GameState.PAUSED) {
+            simulation.togglePause();
+        } else {
+            continueAfterMessage();
         }
     }
 
-    /** Loads and starts the given level with the given lives and score. */
-    private void startLevel(int number, int lives, int score) {
-        levelNumber = number;
-        scoreSubmitted = false;
-        String levelText = Gdx.files.internal(
-                MazeFluxGame.levelPath(number)).readString("UTF-8");
-        level = new LevelParser().parse(levelText);
-        simulation = new GameSimulation(level, 0L,
-                DifficultySettings.forLevel(number), lives, score);
-        simulation.setEventListener(new SoundAndProgressListener());
-        newBestScore = false;
-        shownState = simulation.state();
-        stateSeconds = 0f;
+    private void continueAfterMessage() {
+        switch (simulation.state()) {
+            case PAUSED:
+                simulation.resume();
+                break;
+            case GAME_OVER:
+                if (acceptsContinue(GameState.GAME_OVER, simulation.stateTime())) {
+                    bestAtStart = Math.max(bestAtStart, simulation.score());
+                    startLevel(levelNumber, GameSimulation.STARTING_LIVES, 0);
+                }
+                break;
+            default:
+                break;
+        }
     }
 
     /** @return what the back key does in the given state */
@@ -135,19 +145,33 @@ public final class GameScreen extends ScreenAdapter {
         return state.isActive() ? BackAction.PAUSE : BackAction.LEAVE;
     }
 
-    /**
-     * @return whether a result overlay (level complete or game over)
-     *         has been shown long enough to accept the continue action
-     */
+    /** @return whether a message may be dismissed after being shown this long */
     static boolean acceptsContinue(GameState state, float secondsInState) {
-        return !state.isTerminal() || secondsInState >= CONTINUE_DELAY_SECONDS;
+        return state != GameState.GAME_OVER || secondsInState >= CONTINUE_DELAY_SECONDS;
     }
 
-    /**
-     * Back key or Escape: pauses a running game; while paused or after
-     * the run has ended, the run is finished (its score is recorded)
-     * and the main menu is shown.
-     */
+    /** @return the level file (1..LEVEL_COUNT) used for the given level number */
+    static int mazeOf(int levelNumber) {
+        return (levelNumber - 1) % MazeFluxGame.LEVEL_COUNT + 1;
+    }
+
+    private void startLevel(int number, int lives, int score) {
+        levelNumber = number;
+        if (score == 0) {
+            scoreSubmitted = false;
+            newBest = false;
+        }
+        String text = Gdx.files.internal(MazeFluxGame.levelPath(mazeOf(number)))
+                .readString("UTF-8");
+        level = new LevelParser().parse(text);
+        simulation = new GameSimulation(level, game.randomSeed(),
+                DifficultySettings.forLevel(number), lives, score);
+        simulation.setEventListener(new Events());
+        effects.clear();
+        burstShown = false;
+        game.sounds().play(SoundEffect.READY, 1f, 0.8f);
+    }
+
     private void onBack() {
         if (backAction(simulation.state()) == BackAction.PAUSE) {
             simulation.pause();
@@ -157,72 +181,74 @@ public final class GameScreen extends ScreenAdapter {
         game.showMenu();
     }
 
-    /**
-     * Pause/continue action: toggles the pause while playing. After a
-     * completed level it starts the next one (score and lives carry
-     * over; after the last level the game starts again at level 1).
-     * After a game over it restarts the current level with a fresh
-     * score and fresh lives.
-     */
-    private void onMenuAction() {
-        if (!acceptsContinue(simulation.state(), stateSeconds)) {
-            return;
-        }
-        switch (simulation.state()) {
-            case LEVEL_COMPLETE:
-                if (levelNumber < MazeFluxGame.LEVEL_COUNT) {
-                    startLevel(levelNumber + 1,
-                            simulation.lives(), simulation.score());
-                } else {
-                    startLevel(1, GameSimulation.STARTING_LIVES, 0);
-                }
-                break;
-            case GAME_OVER:
-                startLevel(levelNumber, GameSimulation.STARTING_LIVES, 0);
-                break;
-            default:
-                simulation.togglePause();
-                break;
-        }
-    }
-
-    /**
-     * Submits the current score to the local highscore list once per
-     * run, when the run ends (game over or all levels beaten).
-     */
     private void submitScoreOnce() {
         if (!scoreSubmitted) {
             scoreSubmitted = true;
             int score = simulation.score();
-            List<Integer> previous = game.highscores().highscores();
-            newBestScore = score > 0 && (previous.isEmpty() || score > previous.get(0));
+            newBest = score > 0 && score > bestAtStart;
             game.highscores().submit(score);
         }
     }
 
     @Override
     public void render(float delta) {
-        simulation.advance(delta);
-        if (simulation.state() != shownState) {
-            shownState = simulation.state();
-            stateSeconds = 0f;
-        } else {
-            stateSeconds += delta;
+        if (autoPlayer != null) {
+            Direction direction = autoPlayer.decide(simulation);
+            if (direction != null) {
+                simulation.requestDirection(direction);
+            }
         }
-        ScreenUtils.clear(BACKGROUND);
+        simulation.advance(delta);
+        if (simulation.state() != GameState.PAUSED) {
+            effects.update(delta);
+            time += delta;
+        }
+        if (simulation.state() == GameState.LEVEL_CLEAR
+                && simulation.stateTime() >= CLEAR_SECONDS) {
+            startLevel(levelNumber + 1, simulation.lives(), simulation.score());
+        }
+        spawnContinuousEffects(delta);
+
+        ScreenUtils.clear(Palette.BACKGROUND);
         float width = Gdx.graphics.getWidth();
         float height = Gdx.graphics.getHeight();
-        // The maze only uses the area not reserved for HUD elements,
-        // so it never overlaps them in either orientation.
-        Rectangle playArea = HudRenderer.playArea(width, height, UiScale.factor(),
-                SafeInsets.current());
-        levelRenderer.render(level, simulation, delta,
-                playArea.x, playArea.y, playArea.width, playArea.height);
-        hudRenderer.render(simulation, width, height,
-                acceptsContinue(simulation.state(), stateSeconds), newBestScore);
+        layout = Hud.layout(width, height, UiScale.factor(), SafeInsets.current());
+        world.layout(level.tileMap(), layout.play.x, layout.play.y, layout.play.width,
+                layout.play.height);
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, width, height);
+        BitmapFont font = UiFont.shared();
+        batch.begin();
+        brush.begin();
+        world.render(simulation, font, time);
+        int best = Math.max(bestAtStart, simulation.score());
+        hud.render(simulation, layout, font, best, time, newBest,
+                acceptsContinue(simulation.state(), simulation.stateTime()));
+        if (effects.flash() > 0f) {
+            brush.glow(de.mazeflux.core.render.Art.Sprite.SQUARE, width / 2f, height / 2f,
+                    width, height, 0f, effects.flashColor(), effects.flash() * 0.35f);
+        }
+        batch.end();
     }
 
-    /** Halts the simulation when the app goes to the background. */
+    private void spawnContinuousEffects(float delta) {
+        if (simulation.state() == GameState.DYING && simulation.stateTime() > 0.55f
+                && !burstShown) {
+            burstShown = true;
+            effects.explode(simulation.player().x(), simulation.player().y(), Palette.PLAYER,
+                    26, 5f, 0.35f);
+        }
+        if (simulation.state() == GameState.RUNNING && simulation.flowLevel() >= 2
+                && simulation.player().isMoving()) {
+            trailTimer -= delta;
+            if (trailTimer <= 0f) {
+                trailTimer = 0.025f;
+                effects.trail(simulation.player().renderX(simulation.alpha()),
+                        simulation.player().renderY(simulation.alpha()), Palette.PLAYER,
+                        0.9f + 0.25f * simulation.flowLevel());
+            }
+        }
+    }
+
     @Override
     public void pause() {
         if (simulation != null) {
@@ -237,18 +263,18 @@ public final class GameScreen extends ScreenAdapter {
 
     @Override
     public void dispose() {
-        if (levelRenderer != null) {
-            levelRenderer.dispose();
-            levelRenderer = null;
+        if (world != null) {
+            world.dispose();
+            world = null;
         }
-        if (hudRenderer != null) {
-            hudRenderer.dispose();
-            hudRenderer = null;
+        if (batch != null) {
+            batch.dispose();
+            batch = null;
         }
     }
 
     /** Escape or the Android back key: pause first, then return to the menu. */
-    private final class BackToMenuHandler extends InputAdapter {
+    private final class BackHandler extends InputAdapter {
 
         @Override
         public boolean keyDown(int keycode) {
@@ -256,55 +282,100 @@ public final class GameScreen extends ScreenAdapter {
                 return false;
             }
             if (!game.backKeyFilter().accept()) {
-                // Second report of the same back press (see BackKeyFilter).
                 return true;
             }
-            // The Android back gesture is delivered on the UI thread;
-            // the simulation and screen changes (which create GL
-            // resources) must only be touched on the render thread.
+            // The Android back gesture arrives on the UI thread.
             Gdx.app.postRunnable(GameScreen.this::onBack);
             return true;
         }
     }
 
-    /** Plays sound effects and persists highscores and progress. */
-    private final class SoundAndProgressListener implements GameEventListener {
+    /** Sound, effects, haptics and progress for what happens in the game. */
+    private final class Events implements GameEventListener {
+
+        private int flow;
+        private boolean highDot;
 
         @Override
-        public void onCollectiblePicked() {
-            game.sounds().play(SoundEffect.COLLECT);
+        public void onDotEaten(float x, float y, int flowLevel, int points) {
+            world.onDotEaten(simulation.clock());
+            effects.dot(x, y, Palette.DOT, flowLevel);
+            highDot = !highDot;
+            float pitch = (highDot ? 1.06f : 1f) * (1f + 0.07f * flowLevel);
+            game.sounds().play(SoundEffect.DOT, pitch, 0.45f);
         }
 
         @Override
-        public void onEnergyPicked() {
-            game.sounds().play(SoundEffect.ENERGY);
+        public void onFlowLevelChanged(int flowLevel) {
+            if (flowLevel > flow) {
+                game.sounds().play(SoundEffect.FLOW_UP, 1f + 0.12f * flowLevel, 0.7f);
+                effects.popup(simulation.player().x(), simulation.player().y() - 0.6f,
+                        "FLOW x" + (flowLevel + 1), Palette.ACCENT, 0.9f);
+            }
+            flow = flowLevel;
         }
 
         @Override
-        public void onEnemyDefeated() {
-            game.sounds().play(SoundEffect.ENEMY_DOWN);
+        public void onOrbEaten(float x, float y) {
+            effects.explode(x, y, Palette.ORB, 16, 4f, 0.3f);
+            effects.flash(Palette.ORB, 0.6f);
+            game.sounds().play(SoundEffect.ORB);
             game.haptics().perform(HapticEffect.LIGHT);
         }
 
         @Override
-        public void onPlayerHit() {
-            game.sounds().play(SoundEffect.PLAYER_HIT);
-            game.haptics().perform(HapticEffect.HIT);
+        public void onEnemyEaten(float x, float y, EnemyType type, int points) {
+            effects.explode(x, y, Palette.enemy(type), 20, 6f, 0.35f);
+            effects.popup(x, y, String.valueOf(points), Color.WHITE, 1.1f);
+            effects.shake(0.35f);
+            float pitch = 1f + 0.15f * Math.max(0, Integer.numberOfTrailingZeros(points / 250));
+            game.sounds().play(SoundEffect.EAT_ENEMY, pitch, 1f);
+            game.haptics().perform(HapticEffect.LIGHT);
         }
 
         @Override
-        public void onLevelComplete() {
-            game.sounds().play(SoundEffect.LEVEL_COMPLETE);
+        public void onGemAppeared(float x, float y) {
+            effects.explode(x, y, Color.WHITE, 10, 3f, 0.25f);
+            game.sounds().play(SoundEffect.GEM_APPEARS, 1f, 0.7f);
+        }
+
+        @Override
+        public void onGemEaten(float x, float y, int points) {
+            effects.explode(x, y, Palette.ACCENT, 18, 5f, 0.3f);
+            effects.popup(x, y, String.valueOf(points), Palette.ACCENT, 1.1f);
+            game.sounds().play(SoundEffect.GEM);
+        }
+
+        @Override
+        public void onPlayerCaught(float x, float y) {
+            effects.shake(0.7f);
+            effects.flash(Palette.enemy(EnemyType.BRUTE), 0.7f);
+            game.sounds().play(SoundEffect.CAUGHT);
+            game.haptics().perform(HapticEffect.HIT);
+            flow = 0;
+        }
+
+        @Override
+        public void onExtraLife() {
+            effects.popup(simulation.player().x(), simulation.player().y() - 0.8f,
+                    "+1 LEBEN", Palette.PLAYER, 1f);
+            game.sounds().play(SoundEffect.EXTRA_LIFE);
+        }
+
+        @Override
+        public void onLevelCleared() {
+            effects.flash(Color.WHITE, 0.6f);
+            game.sounds().play(SoundEffect.LEVEL_CLEAR);
             game.haptics().perform(HapticEffect.SUCCESS);
-            game.progress().unlockLevel(levelNumber + 1);
-            if (levelNumber >= MazeFluxGame.LEVEL_COUNT) {
-                submitScoreOnce();
-            }
+            game.progress().unlockLevel(Math.min(mazeOf(levelNumber) + 1,
+                    MazeFluxGame.LEVEL_COUNT));
+            flow = 0;
         }
 
         @Override
         public void onGameOver() {
             submitScoreOnce();
+            game.sounds().play(SoundEffect.GAME_OVER);
         }
     }
 }

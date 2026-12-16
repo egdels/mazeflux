@@ -230,7 +230,7 @@ public abstract class TextMenuScreen extends ScreenAdapter {
 
     /** Chooses the given item and plays the menu confirmation sound. */
     private void choose(int index) {
-        game.sounds().play(SoundEffect.MENU_CONFIRM);
+        game.sounds().play(SoundEffect.MENU);
         onItem(index);
     }
 

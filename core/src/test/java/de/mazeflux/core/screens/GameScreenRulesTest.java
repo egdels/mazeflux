@@ -10,9 +10,9 @@ import de.mazeflux.core.sim.GameState;
 
 /**
  * The back key must not end a run by accident: it pauses first and
- * only leaves to the menu when pressed again. Result overlays ignore
- * taps for a short moment so a tap meant for the game does not skip
- * them.
+ * only leaves to the menu when pressed again. The game-over message
+ * ignores taps for a short moment so a swipe meant for the game does
+ * not skip it. After the last maze the mazes repeat.
  */
 class GameScreenRulesTest {
 
@@ -20,28 +20,28 @@ class GameScreenRulesTest {
     void backPausesARunningGame() {
         assertEquals(GameScreen.BackAction.PAUSE, GameScreen.backAction(GameState.READY));
         assertEquals(GameScreen.BackAction.PAUSE, GameScreen.backAction(GameState.RUNNING));
+        assertEquals(GameScreen.BackAction.PAUSE, GameScreen.backAction(GameState.DYING));
     }
 
     @Test
     void backLeavesWhenPausedOrFinished() {
         assertEquals(GameScreen.BackAction.LEAVE, GameScreen.backAction(GameState.PAUSED));
         assertEquals(GameScreen.BackAction.LEAVE, GameScreen.backAction(GameState.GAME_OVER));
-        assertEquals(GameScreen.BackAction.LEAVE,
-                GameScreen.backAction(GameState.LEVEL_COMPLETE));
     }
 
     @Test
-    void resultOverlaysIgnoreContinueForAShortMoment() {
+    void gameOverIgnoresTapsForAShortMoment() {
         assertFalse(GameScreen.acceptsContinue(GameState.GAME_OVER, 0.1f));
-        assertFalse(GameScreen.acceptsContinue(GameState.LEVEL_COMPLETE,
-                GameScreen.CONTINUE_DELAY_SECONDS - 0.01f));
         assertTrue(GameScreen.acceptsContinue(GameState.GAME_OVER,
                 GameScreen.CONTINUE_DELAY_SECONDS));
+        assertTrue(GameScreen.acceptsContinue(GameState.PAUSED, 0f));
     }
 
     @Test
-    void pauseCanBeLeftImmediately() {
-        assertTrue(GameScreen.acceptsContinue(GameState.PAUSED, 0f));
-        assertTrue(GameScreen.acceptsContinue(GameState.RUNNING, 0f));
+    void mazesRepeatAfterTheLastOne() {
+        assertEquals(1, GameScreen.mazeOf(1));
+        assertEquals(10, GameScreen.mazeOf(10));
+        assertEquals(1, GameScreen.mazeOf(11));
+        assertEquals(3, GameScreen.mazeOf(23));
     }
 }

@@ -15,9 +15,9 @@ import com.badlogic.gdx.Input;
 import de.mazeflux.core.sim.Direction;
 
 /**
- * Tests for the platform input mappings: keyboard keys and swipe
- * gestures must translate to the correct direction wishes, and
- * short or diagonal swipes must be ignored.
+ * Keyboard keys and finger movement must turn into the right direction
+ * wishes; finger movement reacts while the finger is still moving and
+ * ignores diagonal or tiny movement.
  */
 class InputMappingTest {
 
@@ -44,27 +44,6 @@ class InputMappingTest {
     }
 
     @Test
-    void clearSwipesMapToDirections() {
-        assertEquals(Direction.RIGHT, SwipeDirectionListener.directionForSwipe(800f, 50f));
-        assertEquals(Direction.LEFT, SwipeDirectionListener.directionForSwipe(-800f, 50f));
-        // Touch y grows downward, so a negative y velocity is a swipe up.
-        assertEquals(Direction.UP, SwipeDirectionListener.directionForSwipe(30f, -600f));
-        assertEquals(Direction.DOWN, SwipeDirectionListener.directionForSwipe(30f, 600f));
-    }
-
-    @Test
-    void tooSlowSwipesAreIgnored() {
-        assertNull(SwipeDirectionListener.directionForSwipe(100f, 10f));
-        assertNull(SwipeDirectionListener.directionForSwipe(0f, -150f));
-    }
-
-    @Test
-    void diagonalSwipesWithoutDominantAxisAreIgnored() {
-        assertNull(SwipeDirectionListener.directionForSwipe(600f, 550f));
-        assertNull(SwipeDirectionListener.directionForSwipe(-500f, 480f));
-    }
-
-    @Test
     void menuKeysTriggerMenuActionInsteadOfDirections() {
         assertTrue(KeyboardController.isMenuKey(Input.Keys.P));
         assertTrue(KeyboardController.isMenuKey(Input.Keys.ESCAPE));
@@ -79,99 +58,52 @@ class InputMappingTest {
     }
 
     @Test
-    void tapIsForwardedWithItsPosition() {
-        AtomicInteger tapCalls = new AtomicInteger();
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> fail("no direction expected"),
-                (x, y) -> {
-                    assertEquals(10f, x);
-                    assertEquals(20f, y);
-                    tapCalls.incrementAndGet();
-                    return true;
-                });
-        assertTrue(listener.tap(10f, 20f, 1, 0));
-        assertEquals(1, tapCalls.get());
+    void aShortFlickSteersAsSoonAsItIsClear() {
+        SwipeTracker tracker = new SwipeTracker(2f);
+        tracker.touchDown(100f, 100f);
+        assertNull(tracker.touchDragged(110f, 101f));
+        assertEquals(Direction.RIGHT, tracker.touchDragged(130f, 102f));
     }
 
     @Test
-    void unhandledTapIsNotConsumed() {
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> fail("no direction expected"), (x, y) -> false);
-        assertFalse(listener.tap(10f, 10f, 1, 0));
+    void oneStrokeCanSteerThroughSeveralTurns() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(0f, 0f);
+        assertEquals(Direction.UP, tracker.touchDragged(0f, -20f));
+        assertEquals(Direction.LEFT, tracker.touchDragged(-20f, -21f));
+        assertEquals(Direction.DOWN, tracker.touchDragged(-21f, 0f));
+        assertFalse(tracker.touchUp(-21f, 0f));
     }
 
     @Test
-    void tapWithoutTapListenerIsIgnored() {
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> fail("no direction expected"));
-        assertFalse(listener.tap(10f, 10f, 1, 0));
+    void diagonalMovementIsIgnored() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(0f, 0f);
+        assertNull(tracker.touchDragged(20f, 19f));
+        assertNull(tracker.touchDragged(-30f, 28f));
     }
 
     @Test
-    void slowLongPansMapToDirections() {
-        assertEquals(Direction.RIGHT, SwipeDirectionListener.directionForPan(80f, 5f));
-        assertEquals(Direction.LEFT, SwipeDirectionListener.directionForPan(-80f, 5f));
-        assertEquals(Direction.UP, SwipeDirectionListener.directionForPan(3f, -70f));
-        assertEquals(Direction.DOWN, SwipeDirectionListener.directionForPan(3f, 70f));
+    void thresholdsScaleWithDensity() {
+        SwipeTracker tracker = new SwipeTracker(3f);
+        tracker.touchDown(0f, 0f);
+        assertNull(tracker.touchDragged(30f, 0f));
+        assertEquals(Direction.RIGHT, tracker.touchDragged(45f, 0f));
     }
 
     @Test
-    void shortOrDiagonalPansAreIgnored() {
-        assertNull(SwipeDirectionListener.directionForPan(30f, 5f));
-        assertNull(SwipeDirectionListener.directionForPan(70f, 65f));
+    void aTouchWithoutMovementIsATap() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(50f, 50f);
+        assertNull(tracker.touchDragged(53f, 52f));
+        assertTrue(tracker.touchUp(54f, 52f));
     }
 
     @Test
-    void panEmitsDirectionOnceAndSuppressesTap() {
-        AtomicInteger directions = new AtomicInteger();
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> {
-                    assertEquals(Direction.RIGHT, direction);
-                    directions.incrementAndGet();
-                },
-                (x, y) -> {
-                    fail("no tap expected after a swipe");
-                    return false;
-                });
-        listener.touchDown(10f, 10f, 0, 0);
-        assertFalse(listener.pan(40f, 12f, 30f, 2f));
-        assertTrue(listener.pan(110f, 14f, 70f, 2f));
-        // Further movement and the following fling must not emit again.
-        assertTrue(listener.pan(150f, 15f, 40f, 1f));
-        assertTrue(listener.fling(900f, 20f, 0));
-        assertEquals(1, directions.get());
-        // A tap event after the swipe gesture is ignored.
-        assertFalse(listener.tap(150f, 15f, 1, 0));
-    }
-
-    @Test
-    void tapAfterSmallMovementStillCountsAsTap() {
-        AtomicInteger tapCalls = new AtomicInteger();
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> fail("no direction expected"),
-                (x, y) -> {
-                    tapCalls.incrementAndGet();
-                    return true;
-                });
-        listener.touchDown(10f, 10f, 0, 0);
-        assertFalse(listener.pan(15f, 12f, 5f, 2f));
-        assertTrue(listener.tap(15f, 12f, 1, 0));
-        assertEquals(1, tapCalls.get());
-    }
-
-    @Test
-    void densityScalesSwipeThresholds() {
-        AtomicInteger directions = new AtomicInteger();
-        SwipeDirectionListener listener = new SwipeDirectionListener(
-                direction -> directions.incrementAndGet(), null, 3f);
-        listener.touchDown(0f, 0f, 0, 0);
-        // 80 physical pixels are less than 60dp at density 3, so no swipe yet.
-        assertFalse(listener.pan(80f, 0f, 80f, 0f));
-        assertEquals(0, directions.get());
-        // A fling of 300 px/s is only 100dp/s at density 3 and is ignored.
-        assertFalse(listener.fling(300f, 0f, 0));
-        listener.touchDown(0f, 0f, 0, 0);
-        assertTrue(listener.pan(200f, 0f, 200f, 0f));
-        assertEquals(1, directions.get());
+    void aSteeringStrokeIsNoTap() {
+        SwipeTracker tracker = new SwipeTracker(1f);
+        tracker.touchDown(50f, 50f);
+        tracker.touchDragged(80f, 50f);
+        assertFalse(tracker.touchUp(50f, 50f));
     }
 }

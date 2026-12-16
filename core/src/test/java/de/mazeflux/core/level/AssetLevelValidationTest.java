@@ -91,9 +91,11 @@ class AssetLevelValidationTest {
     static int maxDeadEndDepth(Level level) {
         TileMap map = level.tileMap();
         java.util.Set<GridPosition> alive = new java.util.HashSet<>();
+        // Only the player's maze counts; the chasers' pen is closed by its gate.
+        int[][] reach = walkingDistances(map, level.playerStart());
         for (int y = 0; y < map.height(); y++) {
             for (int x = 0; x < map.width(); x++) {
-                if (map.isWalkable(x, y)) {
+                if (map.isWalkable(x, y) && reach[y][x] != Integer.MAX_VALUE) {
                     alive.add(new GridPosition(x, y));
                 }
             }

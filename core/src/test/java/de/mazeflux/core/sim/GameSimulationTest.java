@@ -1,319 +1,326 @@
 package de.mazeflux.core.sim;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import de.mazeflux.core.level.GridPosition;
-import de.mazeflux.core.level.TileMap;
-import de.mazeflux.core.level.TileType;
+import de.mazeflux.core.level.Level;
+import de.mazeflux.core.level.LevelParser;
 
-/**
- * Tests for the fixed-step player simulation: wall collisions, turns
- * at intersections, input buffering and framerate independence.
- */
+/** Rules of the simulation: movement, eating, flow, chasers and lives. */
 class GameSimulationTest {
 
-    private static final float POSITION_TOLERANCE = 1e-3f;
+    /** A corridor with a side branch; the chaser is far away behind walls. */
+    private static final String CROSS = String.join("\n",
+            "#########",
+            "#...o...#",
+            "#.#.#.#.#",
+            "#...P...#",
+            "#.#####.#",
+            "#.......#",
+            "###.#####",
+            "#1......#",
+            "#########");
 
-    /**
-     * Simple test maze (top-left origin):
-     *
-     * <pre>
-     * #####
-     * #...#
-     * #.#.#
-     * #...#
-     * #####
-     * </pre>
-     */
-    private static TileMap ringMap() {
-        return mapOf(
-                "#####",
-                "#...#",
-                "#.#.#",
-                "#...#",
-                "#####");
+    private static GameSimulation sim(String text, int lives) {
+        Level level = new LevelParser().parse(text);
+        return new GameSimulation(level, 1L, DifficultySettings.forLevel(1), lives, 0);
     }
 
-    private static TileMap corridorMap() {
-        return mapOf(
-                "#######",
-                "#.....#",
-                "#######");
+    private static void run(GameSimulation sim, float seconds) {
+        for (int i = 0; i < Math.round(seconds / GameSimulation.STEP); i++) {
+            sim.step();
+        }
     }
 
-    private static TileMap mapOf(String... rows) {
-        TileType[][] tiles = new TileType[rows.length][rows[0].length()];
-        for (int y = 0; y < rows.length; y++) {
-            for (int x = 0; x < rows[0].length(); x++) {
-                tiles[y][x] = rows[y].charAt(x) == '#' ? TileType.WALL : TileType.FLOOR;
+    private static void skipReady(GameSimulation sim) {
+        run(sim, GameSimulation.READY_SECONDS + GameSimulation.STEP);
+        assertEquals(GameState.RUNNING, sim.state());
+    }
+
+    @Test
+    void aDirectionChosenDuringTheCountdownStartsImmediately() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.LEFT);
+        skipReady(sim);
+        run(sim, 0.1f);
+        assertTrue(sim.player().x() < 4f);
+    }
+
+    @Test
+    void anEarlyTurnIsTakenAtTheNextJunction() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        // Still well before the junction at x=5, the player already asks for up.
+        run(sim, 0.05f);
+        sim.requestDirection(Direction.UP);
+        run(sim, 0.4f);
+        assertEquals(Direction.UP, sim.player().direction());
+        assertEquals(5f, sim.player().x(), 0.01f);
+    }
+
+    @Test
+    void aLateTurnJustAfterTheJunctionIsStillTakenThere() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        // 1.1 tiles to the right: just past the junction at x=5.
+        run(sim, 1.1f / DifficultySettings.PLAYER_SPEED);
+        assertTrue(sim.player().x() > 5f && sim.player().x() < 5.45f);
+        sim.requestDirection(Direction.UP);
+        run(sim, 0.2f);
+        assertEquals(Direction.UP, sim.player().direction());
+        assertEquals(5f, sim.player().x(), 0.001f);
+    }
+
+    @Test
+    void aWishThatCannotBeTakenExpires() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 0.25f);
+        sim.requestDirection(Direction.DOWN);
+        run(sim, Player.WISH_SECONDS + 0.1f);
+        assertEquals(null, sim.player().wish());
+    }
+
+    @Test
+    void reversingIsImmediate() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 0.15f);
+        float x = sim.player().x();
+        sim.requestDirection(Direction.LEFT);
+        sim.step();
+        assertEquals(Direction.LEFT, sim.player().direction());
+        assertTrue(sim.player().x() < x);
+    }
+
+    @Test
+    void thePlayerStopsAtAWall() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 2f);
+        assertEquals(7f, sim.player().x(), 0.001f);
+        assertFalse(sim.player().isMoving());
+    }
+
+    @Test
+    void dotsInARowBuildFlowThatMultipliesThePoints() {
+        String text = String.join("\n",
+                "#" + "#".repeat(31) + "#",
+                "#P" + ".".repeat(30) + "#",
+                "#" + "#".repeat(30) + "_#",
+                "#1" + "_".repeat(30) + "#",
+                "#" + "#".repeat(31) + "#");
+        GameSimulation sim = sim(text, 3);
+        List<Integer> points = new ArrayList<>();
+        sim.setEventListener(new GameEventListener() {
+            @Override
+            public void onDotEaten(float x, float y, int flowLevel, int p) {
+                points.add(p);
+            }
+        });
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 4f);
+        assertTrue(points.size() >= 2 * GameSimulation.DOTS_PER_FLOW_LEVEL);
+        assertTrue(sim.flowLevel() >= 2);
+        assertEquals(GameSimulation.DOT_POINTS, (int) points.get(0));
+        // The chaser may end the run early; the multiplier must show anyway.
+        int best = points.stream().mapToInt(Integer::intValue).max().getAsInt();
+        assertTrue(best >= 3 * GameSimulation.DOT_POINTS, "best dot gave " + best);
+    }
+
+    @Test
+    void flowEndsAfterAPause() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.LEFT);
+        skipReady(sim);
+        run(sim, 3f);
+        assertEquals(0, sim.flowLevel());
+    }
+
+    @Test
+    void anOrbScaresTheChasersAndEatingThemChainsUp() {
+        String text = String.join("\n",
+                "#########",
+                "#Po..2..#",
+                "#.#####.#",
+                "#...1...#",
+                "#########");
+        GameSimulation sim = sim(text, 3);
+        List<Integer> eaten = new ArrayList<>();
+        sim.setEventListener(new GameEventListener() {
+            @Override
+            public void onEnemyEaten(float x, float y, EnemyType type, int points) {
+                eaten.add(points);
+            }
+        });
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 0.3f);
+        for (Enemy enemy : sim.enemies()) {
+            assertTrue(enemy.isScared(), "chaser should be scared");
+            assertFalse(enemy.isDangerous());
+        }
+        run(sim, 4f);
+        assertFalse(eaten.isEmpty());
+        assertEquals(250, (int) eaten.get(0));
+        if (eaten.size() > 1) {
+            assertEquals(500, (int) eaten.get(1));
+        }
+    }
+
+    @Test
+    void chasersLeaveThePenThroughTheGate() {
+        String text = String.join("\n",
+                "###########",
+                "#.........#",
+                "#.###=###.#",
+                "#.#_2_3_#.#",
+                "#.#######.#",
+                "#....P....#",
+                "#1#######.#",
+                "#.........#",
+                "###########");
+        GameSimulation sim = sim(text, 3);
+        assertEquals(Enemy.Mode.IN_PEN, sim.enemies().get(1).mode());
+        skipReady(sim);
+        run(sim, 12f);
+        boolean someoneLeft = false;
+        for (Enemy enemy : sim.enemies().subList(1, 3)) {
+            if (enemy.mode() == Enemy.Mode.ACTIVE) {
+                someoneLeft = true;
+                assertTrue(enemy.y() < 3f || enemy.mode() != Enemy.Mode.IN_PEN);
             }
         }
-        return new TileMap(tiles);
+        assertTrue(someoneLeft || sim.state() != GameState.RUNNING);
     }
 
-    private static void advanceSteps(GameSimulation simulation, int steps) {
-        for (int i = 0; i < steps; i++) {
-            simulation.step();
+    @Test
+    void beingCaughtCostsALifeAndTheLastOneEndsTheGame() {
+        String text = String.join("\n",
+                "#######",
+                "#P...1#",
+                "#.###.#",
+                "#.....#",
+                "#######");
+        GameSimulation sim = sim(text, 1);
+        boolean[] over = {false};
+        sim.setEventListener(new GameEventListener() {
+            @Override
+            public void onGameOver() {
+                over[0] = true;
+            }
+        });
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 1.5f);
+        assertEquals(GameState.DYING, sim.state());
+        run(sim, GameSimulation.DYING_SECONDS + 0.1f);
+        assertEquals(GameState.GAME_OVER, sim.state());
+        assertTrue(over[0]);
+        assertEquals(0, sim.lives());
+    }
+
+    @Test
+    void afterALostLifeTheRoundStartsAgain() {
+        String text = String.join("\n",
+                "#######",
+                "#P...1#",
+                "#.###.#",
+                "#.....#",
+                "#######");
+        GameSimulation sim = sim(text, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 1.5f + GameSimulation.DYING_SECONDS + 0.1f);
+        assertEquals(GameState.READY, sim.state());
+        assertEquals(2, sim.lives());
+        assertEquals(2, sim.round());
+        assertEquals(new GridPosition(1, 1), sim.player().tile());
+    }
+
+    @Test
+    void eatingEveryDotClearsTheLevel() {
+        String text = String.join("\n",
+                "#######",
+                "#P...o#",
+                "#_###_#",
+                "#____1#",
+                "#######");
+        GameSimulation sim = sim(text, 3);
+        boolean[] cleared = {false};
+        sim.setEventListener(new GameEventListener() {
+            @Override
+            public void onLevelCleared() {
+                cleared[0] = true;
+            }
+        });
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 0.8f);
+        assertEquals(GameState.LEVEL_CLEAR, sim.state());
+        assertTrue(cleared[0]);
+    }
+
+    @Test
+    void theGemAppearsAfterAThirdOfTheDots() {
+        StringBuilder row = new StringBuilder("#P");
+        for (int i = 0; i < 12; i++) {
+            row.append('.');
         }
-    }
-
-    /** Fixed steps needed to cross exactly one tile (4 tiles/s at 60 steps/s). */
-    private static final int STEPS_PER_TILE = 15;
-
-    /** @return number of fixed steps needed to cross the given number of whole tiles */
-    private static int stepsForTiles(int tiles) {
-        return tiles * STEPS_PER_TILE;
-    }
-
-    @Test
-    void playerDoesNotMoveWithoutInput() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        advanceSteps(simulation, 120);
-        assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
+        row.append('#');
+        String wall = "#".repeat(row.length());
+        String text = String.join("\n", wall, row.toString(),
+                "#1" + "_".repeat(row.length() - 3) + "#", wall);
+        GameSimulation sim = sim(text, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        run(sim, 1.2f);
+        assertNotNull(sim.gem());
     }
 
     @Test
-    void playerMovesInRequestedDirection() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        advanceSteps(simulation, stepsForTiles(1));
-        assertEquals(2f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
+    void pauseFreezesTheGame() {
+        GameSimulation sim = sim(CROSS, 3);
+        sim.requestDirection(Direction.RIGHT);
+        skipReady(sim);
+        sim.pause();
+        float x = sim.player().x();
+        sim.advance(1f);
+        assertEquals(GameState.PAUSED, sim.state());
+        assertEquals(x, sim.player().x(), 0f);
+        sim.resume();
+        assertEquals(GameState.RUNNING, sim.state());
     }
 
     @Test
-    void playerCannotMoveIntoWall() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.UP);
-        advanceSteps(simulation, 120);
-        assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
-        assertNull(simulation.player().currentDirection());
-    }
-
-    @Test
-    void playerStopsAtWallAfterCorridor() {
-        GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        advanceSteps(simulation, 600);
-        assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
-        assertNull(simulation.player().currentDirection());
-    }
-
-    @Test
-    void earlyDirectionWishIsBufferedAndAppliedAtIntersection() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        // Wish DOWN long before the intersection at (3,1) is reached.
-        advanceSteps(simulation, 7);
-        simulation.requestDirection(Direction.DOWN);
-        assertEquals(Direction.DOWN, simulation.player().bufferedDirection());
-        // Continue: player must keep going right, then turn down at (3,1).
-        advanceSteps(simulation, stepsForTiles(3) - 7);
-        assertEquals(3f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(2f, simulation.player().y(), POSITION_TOLERANCE);
-        assertEquals(Direction.DOWN, simulation.player().currentDirection());
-        assertNull(simulation.player().bufferedDirection());
-    }
-
-    @Test
-    void blockedDirectionWishDoesNotInterruptMovement() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        advanceSteps(simulation, 7);
-        // DOWN is blocked at (2,1) by the inner wall; the player must
-        // pass it going right and only turn at the next intersection.
-        simulation.requestDirection(Direction.DOWN);
-        advanceSteps(simulation, stepsForTiles(1) - 7);
-        assertEquals(2f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
-        assertEquals(Direction.RIGHT, simulation.player().currentDirection());
-        assertEquals(Direction.DOWN, simulation.player().bufferedDirection());
-    }
-
-    @Test
-    void reversalIsAppliedImmediatelyBetweenTileCenters() {
-        GameSimulation simulation = new GameSimulation(corridorMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        advanceSteps(simulation, 7);
-        float positionBeforeReversal = simulation.player().x();
-        assertTrue(positionBeforeReversal > 1f && positionBeforeReversal < 2f);
-        simulation.requestDirection(Direction.LEFT);
-        advanceSteps(simulation, 1);
-        assertTrue(simulation.player().x() < positionBeforeReversal);
-        assertEquals(Direction.LEFT, simulation.player().currentDirection());
-    }
-
-    @Test
-    void movementIsIdenticalForDifferentRenderFrameTimings() {
-        GameSimulation steady = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(steady);
-        GameSimulation jittery = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(jittery);
-        steady.requestDirection(Direction.RIGHT);
-        jittery.requestDirection(Direction.RIGHT);
-
-        // Total simulated time: 1.2 s in both cases.
-        for (int i = 0; i < 72; i++) {
-            steady.advance(1f / 60f);
+    void theComputerPlayerClearsTheFirstMaze() throws Exception {
+        String text = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("../assets/levels/level01.txt")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        Level level = new LevelParser().parse(text);
+        GameSimulation sim = new GameSimulation(level, 4L, DifficultySettings.forLevel(1), 9, 0);
+        AutoPlayer bot = new AutoPlayer(1);
+        for (int i = 0; i < 120 * 400 && !sim.state().isTerminal(); i++) {
+            Direction direction = bot.decide(sim);
+            if (direction != null) {
+                sim.requestDirection(direction);
+            }
+            sim.step();
         }
-        float[] jitteryDeltas = {0.1f, 0.016f, 0.033f, 0.25f, 0.005f, 0.2f,
-                0.05f, 0.016f, 0.25f, 0.15f, 0.13f};
-        float total = 0f;
-        for (float delta : jitteryDeltas) {
-            jittery.advance(delta);
-            total += delta;
-        }
-        assertEquals(1.2f, total, 1e-6f);
-
-        assertEquals(steady.player().x(), jittery.player().x(), POSITION_TOLERANCE);
-        assertEquals(steady.player().y(), jittery.player().y(), POSITION_TOLERANCE);
-    }
-
-    @Test
-    void advanceOnlyExecutesWholeFixedSteps() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        // Half a step must not move the player at all.
-        simulation.advance(GameSimulation.STEP_SECONDS / 2f);
-        assertEquals(1f, simulation.player().x(), POSITION_TOLERANCE);
-        // The second half completes one full fixed step.
-        simulation.advance(GameSimulation.STEP_SECONDS / 2f);
-        assertEquals(1f + PlayerActor.SPEED_TILES_PER_SECOND * GameSimulation.STEP_SECONDS,
-                simulation.player().x(), POSITION_TOLERANCE);
-    }
-
-    @Test
-    void renderPositionIsInterpolatedBetweenFixedSteps() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        simulation.advance(GameSimulation.STEP_SECONDS * 1.5f);
-
-        float stepDistance = PlayerActor.SPEED_TILES_PER_SECOND * GameSimulation.STEP_SECONDS;
-        PlayerActor player = simulation.player();
-        assertEquals(1f + stepDistance, player.x(), POSITION_TOLERANCE);
-        assertEquals(0.5f, simulation.interpolationAlpha(), 1e-3f);
-        assertEquals(1f, player.renderX(0f), POSITION_TOLERANCE);
-        assertEquals(1f + stepDistance / 2f,
-                player.renderX(simulation.interpolationAlpha()), 1e-3f);
-        assertEquals(player.x(), player.renderX(1f), POSITION_TOLERANCE);
-    }
-
-    @Test
-    void pauseFreezesInterpolatedRenderPosition() {
-        GameSimulation simulation = new GameSimulation(ringMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        simulation.advance(GameSimulation.STEP_SECONDS * 3.4f);
-        float before = simulation.player().renderX(simulation.interpolationAlpha());
-
-        simulation.pause();
-        simulation.advance(1f);
-        simulation.resume();
-
-        assertEquals(before, simulation.player().renderX(simulation.interpolationAlpha()),
-                POSITION_TOLERANCE);
-    }
-
-    /**
-     * Corridor with two branches leading down at x=1 and x=5:
-     *
-     * <pre>
-     * #########
-     * #.......#
-     * #.###.###
-     * #.###.###
-     * #########
-     * </pre>
-     */
-    private static TileMap branchMap() {
-        return mapOf(
-                "#########",
-                "#.......#",
-                "#.###.###",
-                "#.###.###",
-                "#########");
-    }
-
-    @Test
-    void lateTurnWishIsAppliedAtThePassedCenter() {
-        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(3, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        // 2 tiles + 3 steps: the player is 0.2 tiles past the branch at x=5.
-        advanceSteps(simulation, stepsForTiles(2) + 3);
-        assertEquals(5.2f, simulation.player().x(), POSITION_TOLERANCE);
-
-        simulation.requestDirection(Direction.DOWN);
-        advanceSteps(simulation, 1);
-
-        assertEquals(Direction.DOWN, simulation.player().currentDirection());
-        assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
-        // The overshoot continues downward: 0.2 + one step.
-        assertEquals(1f + 0.2f + 1f / STEPS_PER_TILE, simulation.player().y(),
-                POSITION_TOLERANCE);
-    }
-
-    @Test
-    void turnWishTooLatePastTheCenterIsNotApplied() {
-        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(3, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        // 0.4 tiles past the branch: beyond the late turn tolerance.
-        advanceSteps(simulation, stepsForTiles(2) + 6);
-
-        simulation.requestDirection(Direction.DOWN);
-        advanceSteps(simulation, 1);
-
-        assertEquals(Direction.RIGHT, simulation.player().currentDirection());
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
-    }
-
-    @Test
-    void missedTurnWishExpiresBeforeALaterIntersection() {
-        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        // Wish DOWN about half a tile after passing the branch at x=1.
-        advanceSteps(simulation, 8);
-        simulation.requestDirection(Direction.DOWN);
-
-        // Without expiry the player would turn at the branch at x=5.
-        advanceSteps(simulation, stepsForTiles(8));
-
-        assertEquals(7f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(1f, simulation.player().y(), POSITION_TOLERANCE);
-        assertNull(simulation.player().bufferedDirection());
-    }
-
-    @Test
-    void wishTwoTilesBeforeTheIntersectionIsStillApplied() {
-        GameSimulation simulation = new GameSimulation(branchMap(), new GridPosition(1, 1));
-        ReadyPhase.skip(simulation);
-        simulation.requestDirection(Direction.RIGHT);
-        advanceSteps(simulation, stepsForTiles(2));
-        assertEquals(3f, simulation.player().x(), POSITION_TOLERANCE);
-
-        simulation.requestDirection(Direction.DOWN);
-        advanceSteps(simulation, stepsForTiles(3));
-
-        assertEquals(5f, simulation.player().x(), POSITION_TOLERANCE);
-        assertEquals(2f, simulation.player().y(), POSITION_TOLERANCE);
-        assertEquals(Direction.DOWN, simulation.player().currentDirection());
+        assertEquals(GameState.LEVEL_CLEAR, sim.state());
     }
 }

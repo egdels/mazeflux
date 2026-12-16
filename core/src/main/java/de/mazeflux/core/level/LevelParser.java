@@ -22,6 +22,7 @@ import java.util.Set;
  * 1-4 enemy start (numbered consecutively from 1)
  * T  teleport (exactly two or none)
  * _  walkable empty floor
+ * =  gate of the chasers' pen (chasers only)
  * </pre>
  *
  * Any violation of the format or validation rules results in a
@@ -106,6 +107,9 @@ public final class LevelParser {
                                     "duplicate enemy start '" + c + "' at " + pos
                                             + ", first one at " + previous);
                         }
+                        break;
+                    case '=':
+                        tiles[y][x] = TileType.GATE;
                         break;
                     case 'T':
                         tiles[y][x] = TileType.TELEPORT;
@@ -222,7 +226,8 @@ public final class LevelParser {
                 int nx = current.x() + step[0];
                 int ny = current.y() + step[1];
                 if (nx >= 0 && nx < width && ny >= 0 && ny < height
-                        && tiles[ny][nx].isWalkable() && !visited[ny][nx]) {
+                        && (tiles[ny][nx].isWalkable() || tiles[ny][nx] == TileType.GATE)
+                        && !visited[ny][nx]) {
                     visited[ny][nx] = true;
                     queue.add(new GridPosition(nx, ny));
                 }

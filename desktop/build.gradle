@@ -33,20 +33,18 @@ run {
     }
 }
 
-// Watchable autoplay solver: plays through all levels automatically.
-// Optional arguments: -PsolverArgs="<startLevel> <speedFactor>"
-tasks.register('runSolver', JavaExec) {
-    group = 'application'
-    description = 'Runs the autoplay solver that plays through all levels.'
-    mainClass = 'de.mazeflux.desktop.SolverLauncher'
+// Automated trial run: hidden window, fixed frame time, screenshots.
+// -Ptrial="--out DIR [--level N] [--auto M] [--shots 1,2,3] ..." (see TrialLauncher)
+tasks.register('trial', JavaExec) {
+    group = 'verification'
+    description = 'Runs the game hidden and saves screenshots.'
+    mainClass = 'de.mazeflux.desktop.TrialLauncher'
     classpath = sourceSets.main.runtimeClasspath
     workingDir = rootProject.file('assets').path
-    setIgnoreExitValue(true)
-    // Required for LWJGL3 on macOS
     if (System.getProperty('os.name').toLowerCase().contains('mac')) {
         jvmArgs += '-XstartOnFirstThread'
     }
-    if (project.hasProperty('solverArgs')) {
-        args project.property('solverArgs').toString().split(' ')
+    if (project.hasProperty('trial')) {
+        args project.property('trial').toString().split(' ')
     }
 }

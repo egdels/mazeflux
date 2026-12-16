@@ -1,35 +1,43 @@
 package de.mazeflux.core.sim;
 
 /**
- * Session 6: notifications about gameplay events, emitted by
- * {@link GameSimulation}. Used by the platform layer to play sound
- * effects and to persist highscores and level progress. All methods
- * have empty default implementations so listeners only override what
- * they need; the simulation itself never depends on a listener.
+ * Receives what happens in the simulation, for sound, effects,
+ * haptics and persistence. Positions are in tile units.
  */
 public interface GameEventListener {
 
-    /** A normal collectible was picked up. */
-    default void onCollectiblePicked() {
+    /** The countdown before play started (level start or after a lost life). */
+    default void onReady() {
     }
 
-    /** An energy item was picked up (enemies became vulnerable). */
-    default void onEnergyPicked() {
+    /** @param flowLevel the flow level after this dot (0..{@link GameSimulation#MAX_FLOW}) */
+    default void onDotEaten(float x, float y, int flowLevel, int points) {
     }
 
-    /** A vulnerable enemy was defeated by the player. */
-    default void onEnemyDefeated() {
+    default void onFlowLevelChanged(int flowLevel) {
     }
 
-    /** The player was hit by a dangerous enemy and lost a life. */
-    default void onPlayerHit() {
+    default void onOrbEaten(float x, float y) {
     }
 
-    /** All normal collectibles were collected; the level is complete. */
-    default void onLevelComplete() {
+    default void onEnemyEaten(float x, float y, EnemyType type, int points) {
     }
 
-    /** The last life was lost; the game is over. */
+    default void onGemAppeared(float x, float y) {
+    }
+
+    default void onGemEaten(float x, float y, int points) {
+    }
+
+    default void onPlayerCaught(float x, float y) {
+    }
+
+    default void onExtraLife() {
+    }
+
+    default void onLevelCleared() {
+    }
+
     default void onGameOver() {
     }
 }

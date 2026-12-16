@@ -28,9 +28,9 @@ public final class GdxSoundPlayer implements SoundPlayer, Disposable {
     }
 
     @Override
-    public void play(SoundEffect effect) {
+    public void play(SoundEffect effect, float pitch, float volume) {
         if (settings.soundEnabled()) {
-            sounds.get(effect).play();
+            sounds.get(effect).play(volume, pitch, 0f);
         }
     }
 

@@ -1,51 +1,33 @@
 package de.mazeflux.core.sim;
 
-/**
- * Central game state of a running {@link GameSimulation}. All state
- * transitions are performed by the simulation itself so they can be
- * tested in one place:
- *
- * <pre>
- * READY    -> RUNNING         (ready countdown elapsed)
- * READY    -> PAUSED          (pause)
- * RUNNING  -> READY           (life lost, lives left)
- * RUNNING  -> PAUSED          (pause)
- * PAUSED   -> READY/RUNNING   (resume, back to the paused state)
- * RUNNING  -> LEVEL_COMPLETE  (last normal collectible collected)
- * RUNNING  -> GAME_OVER       (last life lost)
- * </pre>
- *
- * {@code LEVEL_COMPLETE} and {@code GAME_OVER} are terminal; the
- * platform layer starts a new simulation to play again.
- */
+/** The phases of a level as the simulation runs through them. */
 public enum GameState {
 
-    /**
-     * Short countdown at the start of a level and after a lost life:
-     * all actors stand still, but direction wishes are already
-     * accepted so the player can leave immediately afterwards.
-     */
+    /** Short countdown before play starts; a direction can already be chosen. */
     READY,
 
-    /** Simulation is advancing; input is processed. */
+    /** Normal play. */
     RUNNING,
 
-    /** Simulation is fully halted; can be resumed. */
-    PAUSED,
+    /** The player was caught; the burst animation plays. */
+    DYING,
 
-    /** All normal collectibles were collected. Terminal. */
-    LEVEL_COMPLETE,
+    /** All dots are eaten; the maze flashes before the next level. */
+    LEVEL_CLEAR,
 
-    /** The player lost the last life. Terminal. */
-    GAME_OVER;
+    /** No lives left. */
+    GAME_OVER,
 
-    /** @return whether simulation steps are executed in this state */
+    /** Halted by the player or because the app went to the background. */
+    PAUSED;
+
+    /** @return whether the level is still being played (including the short phases in between) */
     public boolean isActive() {
-        return this == READY || this == RUNNING;
+        return this == READY || this == RUNNING || this == DYING;
     }
 
-    /** @return whether this state can never be left again */
+    /** @return whether the level has ended */
     public boolean isTerminal() {
-        return this == LEVEL_COMPLETE || this == GAME_OVER;
+        return this == LEVEL_CLEAR || this == GAME_OVER;
     }
 }

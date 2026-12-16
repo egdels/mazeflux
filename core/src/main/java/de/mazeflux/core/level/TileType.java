@@ -16,10 +16,13 @@ public enum TileType {
     FLOOR,
 
     /** Walkable floor that is one end of a teleport connection. */
-    TELEPORT;
+    TELEPORT,
+
+    /** Door of the chasers' pen: chasers pass it, the player does not. */
+    GATE;
 
     /** @return whether actors may occupy this tile */
     public boolean isWalkable() {
-        return this != WALL;
+        return this == FLOOR || this == TELEPORT;
     }
 }

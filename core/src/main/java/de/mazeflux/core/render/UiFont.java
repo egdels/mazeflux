@@ -86,4 +86,11 @@ public final class UiFont {
             shared = null;
         }
     }
+
+    /** Scales the font so its cap height is about the given number of pixels. */
+    public static void scaleToPixels(BitmapFont font, float pixels) {
+        font.getData().setScale(1f);
+        float capHeight = font.getCapHeight();
+        font.getData().setScale(capHeight > 0f ? pixels / capHeight : 1f);
+    }
 }

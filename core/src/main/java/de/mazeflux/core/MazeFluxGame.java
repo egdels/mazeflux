@@ -8,6 +8,7 @@ import de.mazeflux.core.audio.GdxSoundPlayer;
 import de.mazeflux.core.audio.SoundPlayer;
 import de.mazeflux.core.haptics.Haptics;
 import de.mazeflux.core.input.BackKeyFilter;
+import de.mazeflux.core.render.Art;
 import de.mazeflux.core.render.UiFont;
 import de.mazeflux.core.save.GameSettings;
 import de.mazeflux.core.save.HighscoreRepository;
@@ -16,6 +17,7 @@ import de.mazeflux.core.save.PreferencesKeyValueStore;
 import de.mazeflux.core.save.ProgressRepository;
 import de.mazeflux.core.screens.GameScreen;
 import de.mazeflux.core.screens.MenuScreen;
+import de.mazeflux.core.sim.AutoPlayer;
 
 /**
  * Application entry point shared by all platforms.
@@ -53,6 +55,7 @@ public class MazeFluxGame extends Game {
     private GdxSoundPlayer soundPlayer;
     private final BackKeyFilter backKeyFilter = new BackKeyFilter();
     private final Haptics platformHaptics;
+    private Art art;
 
     /** Creates the game without haptic feedback (desktop). */
     public MazeFluxGame() {
@@ -120,6 +123,27 @@ public class MazeFluxGame extends Game {
         return soundPlayer != null ? soundPlayer : SoundPlayer.NO_OP;
     }
 
+    /** @return the game's art, painted on first use */
+    public Art art() {
+        if (art == null) {
+            art = new Art();
+        }
+        return art;
+    }
+
+    /**
+     * @return a computer player that steers instead of the user, or null;
+     *         only automated trial runs return one
+     */
+    public AutoPlayer autoPlayer() {
+        return null;
+    }
+
+    /** @return the seed for a new level's random choices */
+    public long randomSeed() {
+        return System.nanoTime();
+    }
+
     /** Shows the main menu. */
     public void showMenu() {
         setScreen(new MenuScreen(this));
@@ -139,6 +163,10 @@ public class MazeFluxGame extends Game {
     public void dispose() {
         super.dispose();
         UiFont.disposeShared();
+        if (art != null) {
+            art.dispose();
+            art = null;
+        }
         if (soundPlayer != null) {
             soundPlayer.dispose();
         }

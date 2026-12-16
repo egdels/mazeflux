@@ -51,4 +51,9 @@ public final class TileMap {
     public boolean isWalkable(int x, int y) {
         return contains(x, y) && tiles[y][x].isWalkable();
     }
+
+    /** @return whether a chaser may enter the tile; chasers also use the pen gate */
+    public boolean isPassableForEnemy(int x, int y) {
+        return contains(x, y) && (tiles[y][x].isWalkable() || tiles[y][x] == TileType.GATE);
+    }
 }
